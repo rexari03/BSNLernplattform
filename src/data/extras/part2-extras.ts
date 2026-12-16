@@ -1,0 +1,849 @@
+import {
+  ExerciseItem,
+  Flashcard,
+  GlossaryEntry,
+  LearningPath,
+} from '../../types/course';
+
+export const part2Exercises: ExerciseItem[] = [
+  {
+    id: 'ex-u5-3',
+    sheetTitle: 'Übungsblatt 5',
+    taskNumber: 'Aufgabe 3',
+    title: 'ISO/OSI-Referenzmodell vs. IP-Stack',
+    chapterId: 'ch5-netze',
+    difficulty: 'basis',
+    prompt:
+      'Vergleiche das 7-schichtige ISO/OSI-Referenzmodell mit dem 4-schichtigen TCP/IP-Stack: Nenne in Teil a) die wesentlichen strukturellen Unterschiede (Schichtenanzahl, Zusammenfassung, Theorie vs. Praxis) und begründe in Teil b) die praktischen Vorteile des IP-Stacks.',
+    hints: [
+      'Das ISO/OSI-Modell hat 7 Schichten (Physical bis Application), der IP-Stack dagegen nur 4 Schichten (Netzzugang, Internet, Transport, Anwendung).',
+      'Welche drei oberen OSI-Schichten fallen im IP-Stack zusammen?',
+      'Achte bei Teil b) auf Praxisnähe (TCP/UDP/IP), Effizienz ohne unnötige theoretische Trennungen und Fokus auf Interoperabilität.',
+    ],
+    solutionCode: `a) Unterschiede zwischen ISO/OSI-Modell und IP-Stack:
+- Anzahl der Schichten: ISO/OSI besitzt 7 Schichten, der IP-Stack 4 Schichten (Anwendung, Transport, Internet, Netzzugang).
+- Zusammenfassung von Schichten: Die obersten drei OSI-Schichten (Application/Anwendung, Presentation/Darstellung, Session/Sitzung) werden im IP-Stack zu einer einzigen Anwendungsschicht zusammengefasst (Layer 1 & 2 bilden entsprechend die Netzzugangsschicht).
+- Theorie vs. Praxis: Das ISO/OSI-Modell ist ein theoretisches Konzept- und Referenzmodell, der IP-Stack bildet die real im Internet verwendete Architektur ab.
+
+b) Vorteile des IP-Stacks:
+- Praxisnähe: Spiegelt die im Internet etablierten Protokolle direkt wider (TCP, UDP, IP).
+- Einfachheit & Effizienz: Schlankere 4-Schichten-Struktur ohne starre, in der Praxis oft unnötige Trennungen.
+- Protokollfokus: Schwerpunkt liegt auf funktionsfähiger Interoperabilität statt rein theoretischer Schichtenabgrenzung.`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Das ISO/OSI-Modell dient als präzises Lehrmodell zur Einordnung von Aufgaben (Layer 1 bis 7).',
+      'Im realen Internet-Stack (TCP/IP) übernehmen Anwendungen direkt Aufgaben von Session und Presentation mit, weshalb Layer 5–7 zusammengefasst werden.',
+      'Schichten dürfen in beiden Modellen im laufenden Versand nicht übersprungen werden.',
+    ],
+  },
+  {
+    id: 'ex-u5-4',
+    sheetTitle: 'Übungsblatt 5',
+    taskNumber: 'Aufgabe 4',
+    title: 'Signalverzögerung über geostationären Satelliten',
+    chapterId: 'ch5-netze',
+    difficulty: 'klausur',
+    prompt:
+      'Ein Kommunikationssignal wird über einen geostationären Satelliten in einer Bahnhöhe von `h = 40.000 km` vom Absender zum Empfänger übertragen. Berechne die minimale Signalverzögerung bei Ausbreitung mit Lichtgeschwindigkeit (`c ≈ 300.000 km/s = 3 · 10^8 m/s`).',
+    hints: [
+      'Das Signal muss sowohl hinauf zum Satelliten als auch wieder hinunter zur Bodenstation: `s = 2 · h`.',
+      'Rechne Kilometer sauber in Meter um: `80.000 km = 80.000.000 m`.',
+      'Nutze `t = s / c` und rechne das Ergebnis von Sekunden in Millisekunden (`ms`) um.',
+    ],
+    solutionCode: `Gegeben:
+  Höhe des Satelliten: h = 40.000 km
+  Gesamtstrecke (Absender -> Satellit -> Empfänger):
+    s = 2 · h = 2 · 40.000 km = 80.000 km = 80.000.000 m
+  Ausbreitungsgeschwindigkeit (Lichtgeschwindigkeit):
+    c ≈ 300.000 km/s = 3 · 10^8 m/s
+
+Berechnung:
+  t = s / c
+  t = 80.000.000 m / (3 · 10^8 m/s)
+  t = 8 / 30 s ≈ 0,267 s = 267 ms
+
+Antwort:
+  Die minimale einfache Signalverzögerung beträgt ca. 267 ms (0,267 s).`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Typische Klausurfalle: Nicht den Rückweg vom Satelliten zur Erde vergessen (`s = 2 · 40.000 km = 80.000 km`).',
+      'Verarbeitungs- und Übertragungszeiten in den Stationen kommen in der Praxis noch hinzu — `267 ms` ist die rein physikalische Untergrenze.',
+      'Eine komplette Round Trip Time (RTT: Anfrage hin + Antwort zurück über den Satelliten) beträgt entsprechend mindestens `2 · 267 ms ≈ 533 ms`.',
+    ],
+  },
+  {
+    id: 'ex-u5-5a',
+    sheetTitle: 'Übungsblatt 5',
+    taskNumber: 'Aufgabe 5a',
+    title: 'Datenübertragung: 30 TB über 100-MBit/s-Internetleitung',
+    chapterId: 'ch5-netze',
+    difficulty: 'klausur',
+    prompt:
+      'Eine Datenmenge von `30 TB` soll über eine Internetleitung mit `100 MBit/s` übertragen werden. Berechne die theoretische Übertragungsdauer in Sekunden, Stunden und Tagen (wie in Übungsblatt 5).',
+    hints: [
+      'Rechne Byte zunächst in Bit um (`1 Byte = 8 Bit`) und beachte die Einheit der Datenrate (`100 MBit/s = 10^8 Bit/s`).',
+      'Prüfe die offizielle Musterlösung aus Übung 5 (`2,4 · 10^13 Bit / 10^8 Bit/s = 240.000 s`) — vergleiche auch kurz die Zehnerpotenz (`30 · 8 · 10^12 = 2,4 · 10^14 Bit`).',
+      'Teile Sekunden durch `3.600`, um Stunden zu erhalten.',
+    ],
+    solutionCode: `Gegeben (laut Lösung Übungsblatt 5):
+  Datenmenge: 30 TB -> in Musterlösung angesetzt als 2,4 · 10^13 Bit
+             (Hinweis: exakt wären 30 · 8 · 10^12 Bit = 2,4 · 10^14 Bit -> Faktor 10)
+  Datenrate:  100 MBit/s = 100 · 10^6 Bit/s = 10^8 Bit/s
+
+Berechnung (Musterlösung Übungsblatt 5):
+  t = 2,4 · 10^13 Bit / 10^8 Bit/s = 240.000 Sekunden
+
+Umrechnung:
+  t = 240.000 s / 3.600 s/h ≈ 66,67 Stunden ≈ 2,78 Tage
+
+Ergebnis:
+  Laut Übungsblatt 5 dauert die Übertragung ca. 66,7 Stunden (knapp 2,8 Tage).
+  (Mit exakt 2,4 · 10^14 Bit ergäben sich 2.400.000 s ≈ 666,67 Stunden ≈ 27,8 Tage.)`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Die Umrechnung `Byte -> Bit` (`· 8`) darf beim Vergleich mit `MBit/s` niemals vergessen werden.',
+      'In der offiziellen Übung-5-Lösung wurde `2,4 · 10^13 Bit` verwendet, was auf `240.000 s ≈ 66,67 h` führt (exakt `30 · 8 · 10^12` wäre eine Zehnerpotenz größer).',
+      'Die Rechnung zeigt anschaulich, warum der physische Versand von Datenträgern bei riesigen Datenmengen konkurrenzfähig sein kann.',
+    ],
+  },
+  {
+    id: 'ex-u5-5b',
+    sheetTitle: 'Übungsblatt 5',
+    taskNumber: 'Aufgabe 5b',
+    title: 'Durchsatz des „Paketdienst“-Netzes (72 Stunden)',
+    chapterId: 'ch5-netze',
+    difficulty: 'klausur',
+    prompt:
+      'Alternativ zur Internetleitung werden dieselben Festplatten (`2,4 · 10^13 Bit` laut Übung 5) per Paketdienst innerhalb von `72 Stunden` transportiert. Berechne den effektiven Durchsatz in `MBit/s` und vergleiche ihn mit der `100 MBit/s`-Leitung.',
+    hints: [
+      'Rechne zuerst die Transportzeit von `72 Stunden` in Sekunden um: `72 · 3.600 s`.',
+      'Nutze die Formel `Durchsatz = Datenmenge / Zeit`.',
+      'Teile `Bit/s` durch `10^6`, um auf `MBit/s` zu kommen.',
+    ],
+    solutionCode: `Gegeben:
+  Datenmenge:    2,4 · 10^13 Bit (wie in Aufgabe 5a laut Übungsblatt 5)
+  Transportzeit: 72 Stunden = 72 · 3.600 s = 259.200 Sekunden
+
+Berechnung:
+  Durchsatz = Datenmenge / Zeit
+  Durchsatz = (2,4 · 10^13 Bit) / 259.200 s ≈ 92.592.593 Bit/s
+
+Umrechnung in MBit/s:
+  Durchsatz ≈ 92.592.593 Bit/s / 10^6 ≈ 92,59 MBit/s
+
+Vergleich:
+  Mit ca. 92,59 MBit/s erreicht der Paketdienst in diesem Szenario fast den Durchsatz
+  der 100-MBit/s-Internetleitung! (Bei voller Bandbreite der 30 TB = 2,4 · 10^14 Bit
+  wären es sogar ~925,9 MBit/s.)`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Durchsatz misst immer übertragene Informationsmenge pro verstrichene Gesamtzeit (`Bit / s`).',
+      'Hohe Latenz (`72 h`) schließt hohen Gesamtdurchsatz bei großen Datenmengen nicht aus — genau das veranschaulicht dieses klassische Beispiel.',
+    ],
+  },
+  {
+    id: 'ex-u7-3',
+    sheetTitle: 'Übungsblatt 7',
+    taskNumber: 'Aufgabe 3',
+    title: 'Bug-Hunt: Verzeichnis mit tar packen & mit gpg verschlüsseln',
+    chapterId: 'ch4-dateisysteme',
+    difficulty: 'klausur',
+    prompt:
+      'Ein Skript soll das übergebene Verzeichnis `"$1"` (inklusive Unterordnern) mit `tar` packen, den Datenstrom per Pipe an `gpg` zur symmetrischen Passwort-Verschlüsselung weitergeben und sauber in `"$1.tar.gpg"` speichern. Finde die Fehler in der fehlerhaften Zeile (`gph`, Dateiendung, Umleitung `>` vs. `>>`) und korrigiere den Befehl.',
+    buggyCode: `tar -cf - "$1" | gph -c > "$1.gpg"`,
+    hints: [
+      'Schau dir den Namen des Verschlüsselungswerkzeugs in der zweiten Pipe-Stufe genau an (`gph` existiert nicht!).',
+      'Welches Argument bewirkt bei `tar -cf - "$1"`, dass das Archiv nicht in eine Datei namens `-`, sondern auf `stdout` geschrieben wird?',
+      'Vergleiche die Zieldateiendung (`"$1.tar.gpg"`) sowie den Unterschied zwischen Überschreiben (`>`) und Anhängen (`>>`).',
+    ],
+    solutionCode: `tar -cf - "$1" | gpg -c > "$1.tar.gpg"`,
+    solutionLanguage: 'bash',
+    explanationPoints: [
+      '**Fehler 1 (`gph` -> `gpg`):** Das GNU-Privacy-Guard-Kommando heißt `gpg`, nicht `gph`. Mit `-c` (`--symmetric`) verschlüsselt `gpg` symmetrisch mit Passwortabfrage und Bestätigung.',
+      '**`tar -cf - "$1"`:** Das `-` als Archivziel bei `-f` weist `tar` an, das Archiv des Verzeichnisses `"$1"` (inkl. Unterordner) auf `stdout` auszugeben statt in eine Datei zu schreiben.',
+      '**Pipe `|` und `> "$1.tar.gpg"`:** Die Pipe leitet den `tar`-Bytestrom direkt an `gpg -c` weiter; `>` schreibt das verschlüsselte Ergebnis in `"$1.tar.gpg"` (mit `>>` würde an bestehende Dateien angehängt und alte Reste blieben erhalten).',
+    ],
+  },
+  {
+    id: 'ex-u7-4',
+    sheetTitle: 'Übungsblatt 7',
+    taskNumber: 'Aufgabe 4',
+    title: 'Netzwerkkonfiguration mit ip analysieren (addr, neigh, route)',
+    chapterId: 'ch5-netze',
+    difficulty: 'klausur',
+    prompt:
+      'Analysiere die drei Linux-Netzwerkkommandos `ip addr`, `ip neigh show` und `ip route` auf dem Interface `eno1`. Erkläre anhand der Ausgabe `192.168.178.107/24`, `192.168.178.1 dev eno1 lladdr 48:7f:80:25:ba:8d REACHABLE` (sowie Zustand `INCOMPLETE`) und `default via 192.168.178.1 dev eno1`, wie IP-Adresse, ARP-Cache und Routingtabelle zusammenspielen.',
+    starterCode: `# Beispielausgaben auf Schnittstelle eno1:
+# 1) ip addr:
+#    inet 192.168.178.107/24 brd 192.168.178.255 scope global eno1
+# 2) ip neigh show:
+#    192.168.178.1 dev eno1 lladdr 48:7f:80:25:ba:8d REACHABLE
+#    192.168.178.42 dev eno1 INCOMPLETE
+# 3) ip route:
+#    default via 192.168.178.1 dev eno1
+#    192.168.178.0/24 dev eno1 proto kernel scope link src 192.168.178.107`,
+    hints: [
+      'Wofür steht das CIDR-Präfix `/24` als klassische dezimale Netzmaske?',
+      'Welches Layer-2-/Layer-3-Protokoll füllt die Tabelle von `ip neigh show` und was bedeutet `INCOMPLETE`?',
+      'Wann greift `192.168.178.0/24` und wann greift `default via 192.168.178.1`?',
+    ],
+    solutionCode: `1. IP-Adresse und Netzmaske (ip addr):
+   Auf der aktiven Schnittstelle eno1 lautet der IPv4-Eintrag 192.168.178.107/24.
+   Das CIDR-Präfix /24 entspricht der Netzmaske 255.255.255.0 (Netzadresse: 192.168.178.0, Broadcast: 192.168.178.255).
+
+2. ARP-Cache (ip neigh show):
+   Zeigt Nachbarn im lokalen Netz mit IP, Schnittstelle (dev), MAC-Adresse (lladdr) und Zustand:
+   - 192.168.178.1 auf eno1 besitzt die MAC 48:7f:80:25:ba:8d und ist REACHABLE.
+   - INCOMPLETE bedeutet: Eine ARP-Anfrage wurde abgesetzt, es liegt aber noch keine MAC-Antwort vor.
+
+3. Routing-Tabelle (ip route):
+   - 192.168.178.0/24 dev eno1 ... src 192.168.178.107: Ziele im lokalen Subnetz werden direkt über eno1 per ARP zugestellt.
+   - default via 192.168.178.1 dev eno1: Alle Pakete in andere Netze gehen über das Default Gateway 192.168.178.1.`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      '`/24` trennt die ersten 24 Bit als Netzanteil (`192.168.178`) von den letzten 8 Bit Hostanteil (`107`).',
+      '`ip neigh show` macht den lokalen ARP-Cache sichtbar — erst durch ihn kennt das System die Ziel-MAC des Gateways `48:7f:80:25:ba:8d`.',
+      'Nach Longest Prefix Match greift für lokale Ziele `192.168.178.0/24` und für entfernte Internet-Ziele die Standardroute `default` (`0.0.0.0/0`).',
+    ],
+  },
+  {
+    id: 'ex-fs-1',
+    sheetTitle: 'Praxis-Übung Dateisysteme',
+    taskNumber: 'Übung FS-1',
+    title: 'CHS ↔ LBA-Adressumrechnung & MBR vs. GPT',
+    chapterId: 'ch4-dateisysteme',
+    difficulty: 'klausur',
+    prompt:
+      'Eine klassische Festplatte besitzt die Geometrie `H = 8` Köpfe pro Zylinder und `S = 32` Sektoren pro Spur. Rechne a) die CHS-Adresse `(c = 3, h = 5, s = 12)` in LBA um, b) die LBA `500` zurück nach `(c, h, s)` und c) erkläre, warum eine `4-TiB`-Platte GPT statt MBR erfordert.',
+    hints: [
+      'Denke an die 1-basierte Sektorzählung: `LBA(c, h, s) = (c · H + h) · S + (s - 1)`.',
+      'Für die Rückrichtung: `c = floor(LBA / (H · S))`, `h = floor(LBA / S) mod H`, `s = (LBA mod S) + 1`.',
+      'Welche zwei harten Grenzen besitzt der klassische MBR?',
+    ],
+    solutionCode: `Gegeben: H = 8 Köpfe, S = 32 Sektoren/Spur (H · S = 256)
+
+a) CHS (3, 5, 12) -> LBA:
+   LBA = (3 · 8 + 5) · 32 + (12 - 1)
+       = 29 · 32 + 11
+       = 928 + 11 = 939
+
+b) LBA 500 -> CHS:
+   c = floor(500 / 256)     = 1
+   h = floor(500 / 32) mod 8 = 15 mod 8 = 7
+   s = (500 mod 32) + 1      = 20 + 1   = 21
+   -> CHS = (1, 7, 21)
+   Gegenprobe: (1 · 8 + 7) · 32 + (21 - 1) = 15 · 32 + 20 = 480 + 20 = 500
+
+c) MBR vs. GPT bei 4 TiB:
+   MBR unterstützt maximal 2 TiB (32-Bit-LBA bei 512-B-Sektoren) und nur 4 primäre Partitionen.
+   GPT adressiert Festplatten > 2 TiB, erlaubt > 128 Partitionen und schützt die Tabelle über redundante Header.`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Der Versatz um `- 1` bzw. `+ 1` bei `s` entsteht ausschließlich dadurch, dass Sektoren historisch ab `1` gezählt werden, Zylinder `c`, Köpfe `h` und LBAs aber ab `0`.',
+      'Immer eine schnelle Gegenprobe in die andere Richtung machen — so fallen Rechenfehler in der Klausur sofort auf.',
+    ],
+  },
+  {
+    id: 'ex-fs-2',
+    sheetTitle: 'Praxis-Übung Dateisysteme',
+    taskNumber: 'Übung FS-2',
+    title: 'UNIX-Rechte (chmod), Hard/Soft Links & RAID 5',
+    chapterId: 'ch4-dateisysteme',
+    difficulty: 'basis',
+    prompt:
+      'Löse die drei Kurzaufgaben zur Systemadministration: a) Welche `ls -l`-Rechtezeichenkette und welche Oktalzahl entstehen nach `chmod 750 run.sh` bzw. nach `chmod u+x,o-rwx` auf eine `644`-Datei? b) Was passiert mit einem Hard Link bzw. Soft Link nach `rm original.txt`? c) Wie viel Netto-Speicher bleibt bei 5 × 4 TB in RAID 5?',
+    hints: [
+      'Oktalwerte: `r = 4`, `w = 2`, `x = 1`.',
+      'Hard Link teilt den Inode (`Link-Count`), Soft Link speichert den Zielpfad als Text.',
+      'RAID 5 verliert genau die Kapazität einer Platte für die verteilte Parität.',
+    ],
+    solutionCode: `a) UNIX-Rechte:
+   - chmod 750 run.sh -> -rwxr-x--- (Oktal 750: u=rwx, g=rx, o=---)
+   - Ausgang 644 (-rw-r--r--) + u+x,o-rwx -> -rwxr----- -> Oktal 740
+
+b) Hard Link vs. Soft Link nach rm original.txt:
+   - Hard Link: Inhalt bleibt vollständig erhalten, weil derselbe Inode geteilt wird (Link-Count sinkt von 2 auf 1 > 0).
+   - Soft Link: Wird zum unbrauchbaren "Dangling Link", da der gespeicherte Zielpfad nicht mehr existiert.
+
+c) RAID 5 mit 5 × 4 TB:
+   - Netto-Kapazität: (N - 1) · 4 TB = 4 · 4 TB = 16 TB (1 Platte = 4 TB Parität).
+   - Ausfalltoleranz: Genau 1 Platte darf ausfallen.`,
+    solutionLanguage: 'text',
+    explanationPoints: [
+      'Oktal- und symbolische Rechte gehören in BSN zum sicheren Basis-Handwerkszeug.',
+      'Der Unterschied zwischen Inode-Verweis (Hard Link) und Pfad-Verweis (Soft Link) erklärt alle Effekte beim Löschen oder Verschieben.',
+    ],
+  },
+];
+
+export const learningPaths: LearningPath[] = [
+  {
+    id: 'lp-os-prozesse-speicher',
+    title: 'Betriebssysteme, Prozesse und Speicher',
+    description:
+      'Der offizielle Leitpfad aus dem BSN-MOC: Vom Grundkonzept des Betriebssystems über Prozesse bis hin zur virtuellen Adressumwandlung und Paging.',
+    accentColor: '#0f766e',
+    lessonIds: [
+      'ch1-grundlagen-betriebssysteme',
+      'ch2-konzept-prozesse',
+      'ch3-grundlagen-adressumwandlung',
+      'ch3-paging',
+    ],
+    connectionNote:
+      'Zeigt den roten Faden des OS-Kerns: Ressourcenverwaltung → Prozess-Abstraktion → isolierter virtueller Adressraum über Seitentabellen.',
+  },
+  {
+    id: 'lp-datentraeger-dateisysteme',
+    title: 'Datenträger, Dateisysteme & Speicher-Abstraktionen',
+    description:
+      'Der offizielle Speicher-Pfad aus dem BSN-MOC: Von der physischen Platte (CHS/LBA) über Inodes & Journaling bis zu RAID, LVM und Verschlüsselung.',
+    accentColor: '#b45309',
+    lessonIds: [
+      'ch4-festplatten-partitionierung',
+      'ch4-dateisystem-implementierung',
+      'ch4-raid',
+      'ch4-lvm-verschluesselung',
+    ],
+    connectionNote:
+      'Verbindet alle Hardware- und OS-Abstraktionen rund um persistente Daten — von LBA-Blöcken über den Inode-Baum bis zum flexiblen LVM-Pool.',
+  },
+  {
+    id: 'lp-prozesse-shell-unix',
+    title: 'Prozesse, Shell & UNIX-Praxis',
+    description:
+      'Praxisorientierter Pfad für Shell, Systemaufrufe, Prozesssteuerung, UNIX-Dateibäume, Links und Rechtemanagement.',
+    accentColor: '#d95d39',
+    lessonIds: [
+      'ch1-interrupts-shell',
+      'ch1-benutzung-shell',
+      'ch2-prozesse-unix',
+      'ch4-datei-verzeichnis',
+      'ch4-rechte-benutzer',
+    ],
+    connectionNote:
+      'Baut direkt aufeinander auf: Wie die Shell per fork/exec Prozesse startet und wie diese auf Dateien, Links und rwx-Rechte zugreifen.',
+  },
+  {
+    id: 'lp-netzwerk-architektur',
+    title: 'Netzwerk-Architektur: Layer 1 bis IPv4/ARP',
+    description:
+      'Der komplette Netz-Durchlauf durch Kapitel 5: Von Klassifikation und Kenngrößen über das OSI-Modell bis zu Ethernet/WLAN, IPv4, ARP und Routing.',
+    accentColor: '#be123c',
+    lessonIds: [
+      'ch5-motivation-klassifikation',
+      'ch5-netz-kenngroessen',
+      'ch5-osi-schichtenmodell',
+      'ch5-layer1',
+      'ch5-layer2',
+      'ch5-layer3',
+    ],
+    connectionNote:
+      'Erklärt Bottom-Up und Top-Down, wie aus Anwendungsdaten auf Layer 7 über TCP, IP, ARP und MAC schließlich physische Bits auf der Leitung werden.',
+  },
+];
+
+export const part2Flashcards: Flashcard[] = [
+  // Kapitel 4: Dateisysteme & Speicher-Abstraktionen (14 Karten)
+  {
+    id: 'fc-4-1',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Worin unterscheiden sich Spur, Zylinder, Sektor, Block und Cluster auf einer HDD?',
+    back: 'Spur = kreisförmige Bahn auf einer Oberfläche; Zylinder = alle übereinanderliegenden Spuren aller Oberflächen; Sektor = Kreisausschnitt einer Spur (512 B / 4 KiB); Block = Nutzinhalt eines Sektors; Cluster = Gruppe zusammenhängender Blöcke.',
+    tag: 'HDD-Geometrie',
+  },
+  {
+    id: 'fc-4-2',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Wie lautet die Formel zur Umrechnung von CHS `(c, h, s)` nach LBA (bei `H` Köpfen, `S` Sektoren/Spur)?',
+    back: '`LBA(c, h, s) = (c · H + h) · S + (s - 1)`. Wichtig: `c` und `h` sind 0-basiert, die Sektornummer `s` beginnt historisch bei `1`!',
+    tag: 'CHS & LBA',
+  },
+  {
+    id: 'fc-4-3',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Aus welchen drei Bestandteilen setzt sich die Zugriffszeit einer mechanischen HDD zusammen?',
+    back: '`Zugriffszeit = Positionierzeit (Seek Time) + Latenzzeit (Rotationswartezeit) + Übertragungszeit`. SSDs vermeiden die mechanischen Delays komplett.',
+    tag: 'Zugriffszeit',
+  },
+  {
+    id: 'fc-4-4',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Welche Grenzen hat MBR im Vergleich zu GPT?',
+    back: 'MBR liegt im allerersten Sektor, erlaubt maximal **4 primäre Partitionen** (1 davon ggf. Extended) und max. **2 TiB** Plattengröße. GPT unterstützt **> 2 TiB**, **> 128 Partitionen** und redundante Tabellen-Header.',
+    tag: 'Partitionierung',
+  },
+  {
+    id: 'fc-4-5',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Wie unterscheidet sich ein Hard Link (`ln`) von einem Soft Link (`ln -s`) beim Löschen der Quelldatei?',
+    back: 'Ein Hard Link teilt denselben Inode (Link-Count); die Datei bleibt erhalten, solange `Link-Count > 0` (nur innerhalb derselben Partition). Ein Soft Link hat einen eigenen Inode mit dem Zielpfad als Text und wird beim Löschen des Ziels zum Dangling Link.',
+    tag: 'Links',
+  },
+  {
+    id: 'fc-4-6',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Wofür stehen die Dateityp-Zeichen `b`, `c` und `p` in `ls -l`?',
+    back: '`b` = blockorientierte Gerätedatei (wahlfreier Zugriff, z. B. `/dev/sda`), `c` = zeichenorientierte Gerätedatei (Bytestrom, z. B. `/dev/ttyp0`), `p` = Named Pipe / FIFO (`mkfifo`, blockierendes FIFO).',
+    tag: 'Spezialdateien',
+  },
+  {
+    id: 'fc-4-7',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Was bedeuten `r`, `w` und `x` (4, 2, 1) bei einem Verzeichnis statt bei einer regulären Datei?',
+    back: '`r` = Verzeichnisinhalt auflisten (`ls`), `w` = Dateien im Verzeichnis anlegen/löschen/umbenennen, `x` = Verzeichnis betreten/durchqueren (`cd`).',
+    tag: 'Rechte',
+  },
+  {
+    id: 'fc-4-8',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Welche Oktalzahl entspricht `-rwxr-x---` und welches Kommando setzt sie auf `backup.sh`?',
+    back: '`rwx = 7`, `r-x = 5`, `--- = 0` → `750`. Kommando: `chmod 750 backup.sh`.',
+    code: 'chmod 750 backup.sh',
+    tag: 'chmod',
+  },
+  {
+    id: 'fc-4-9',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Wie funktioniert die File Allocation Table (FAT) und was sind ihre Nachteile?',
+    back: 'Globale Tabelle am Partitionsanfang, die pro Cluster den Nachfolge-Cluster speichert (verkettete Liste; Verzeichnis hält Start-Cluster). Nachteile: langsam bei großen wahlfreien Dateizugriffen und keine UNIX-Rechteverwaltung.',
+    tag: 'FAT',
+  },
+  {
+    id: 'fc-4-10',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Welche vier Bereiche hat eine klassische UNIX-Dateisystempartition und was fehlt im Inode?',
+    back: 'Bereiche: **Boot Block**, **Super Block**, **Inode-Tabelle**, **Datenblöcke**. Im Inode fehlen die **Dateinamen** — diese stehen im Verzeichnis (`Name -> Inode`).',
+    tag: 'Inode',
+  },
+  {
+    id: 'fc-4-11',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Warum kombiniert ein Inode direkte Blockzeiger mit einfach, zweifach und dreifach indirekten Zeigern?',
+    back: 'Kleine Dateien greifen ohne Umweg extrem schnell über die 10 direkten Zeiger zu, während sehr große Dateien dank der Baum-Indirektion bis in den TB-Bereich wachsen können.',
+    tag: 'Inode-Zeiger',
+  },
+  {
+    id: 'fc-4-12',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Vergleiche RAID 0, RAID 1 und RAID 5 hinsichtlich Kapazität und Ausfalltoleranz (bei `N` Platten).',
+    back: '**RAID 0 (Striping):** 100 % Kapazität, **0** Platten Toleranz. **RAID 1 (Mirroring):** 50 % Kapazität, überlebt Plattenausfall. **RAID 5 (Distributed Parity):** `N - 1` Kapazität, toleriert genau **1** Plattenausfall.',
+    tag: 'RAID',
+  },
+  {
+    id: 'fc-4-13',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Wie hängen PV, VG, LV, PE und LE bei LVM zusammen?',
+    back: 'Physische Platten/Partitionen (**PV**) werden zu einer **Volume Group (VG)** gebündelt, aus der **Logical Volumes (LV)** für Dateisysteme geschnitten werden. Die VG arbeitet in **Physical Extents (PE, Standard 4 MiB)**; `1 LE = 1 PE`.',
+    tag: 'LVM',
+  },
+  {
+    id: 'fc-4-14',
+    chapterId: 'ch4-dateisysteme',
+    front: 'Was leistet Full Disk Encryption (FDE) und welche Tools setzen sie um?',
+    back: 'FDE schützt die **Vertraulichkeit** ruhender Daten im ausgeschalteten Zustand, indem alle Blöcke transparent unter dem Dateisystem verschlüsselt werden (`dm-crypt`/LUKS unter Linux, BitLocker unter Windows, FileVault unter macOS).',
+    tag: 'FDE & LUKS',
+  },
+
+  // Kapitel 5: Netze (14 Karten)
+  {
+    id: 'fc-5-1',
+    chapterId: 'ch5-netze',
+    front: 'Wie grenzt man ein Rechnernetz von einem verteilten System ab?',
+    back: 'Beide verbinden autonome Rechner; im **Rechnernetz** bleibt die Verteilung für Nutzer sichtbar, im **verteilten System** verbirgt eine **Middleware** die Verteilung transparent.',
+    tag: 'Grundlagen',
+  },
+  {
+    id: 'fc-5-2',
+    chapterId: 'ch5-netze',
+    front: 'Was unterscheidet Bandbreite (Hz), Signalfrequenz (Baud), Datenrate (Bit/s) und Durchsatz?',
+    back: '**Bandbreite (Hz):** nutzbare Frequenzspanne. **Signalfrequenz (Baud):** Signalwechsel pro Sekunde. **Datenrate (Bit/s):** Brutto-Bits/s. **Durchsatz:** real gemessene Netto-Transferrate.',
+    tag: 'Kenngrößen',
+  },
+  {
+    id: 'fc-5-3',
+    chapterId: 'ch5-netze',
+    front: 'Warum brauchen Leitungscodierungen wie Manchester oder `64b/66b` häufige Flankenwechsel?',
+    back: 'Um Sender- und Empfängertakt zu **synchronisieren** (damit lange `0`- oder `1`-Folgen nicht verzählt werden) sowie Übersprechen zu reduzieren.',
+    tag: 'Codierung',
+  },
+  {
+    id: 'fc-5-4',
+    chapterId: 'ch5-netze',
+    front: 'Wie groß ist die minimale Signalverzögerung über einen geostationären Satelliten in `40.000 km` Höhe?',
+    back: '`s = 2 · 40.000 km = 80.000.000 m`; `t = s / c = 80.000.000 / (3 · 10^8) ≈ 0,267 s = 267 ms`.',
+    tag: 'Latenz & RTT',
+  },
+  {
+    id: 'fc-5-5',
+    chapterId: 'ch5-netze',
+    front: 'Nenne alle 7 Schichten des ISO/OSI-Modells von unten nach oben und ordne sie dem 4-schichtigen IP-Stack zu.',
+    back: '1 Physical & 2 Data Link (→ Netzzugang), 3 Network (→ Internet), 4 Transport (→ Transport), 5 Session, 6 Presentation & 7 Application (→ Anwendung).',
+    tag: 'OSI-Modell',
+  },
+  {
+    id: 'fc-5-6',
+    chapterId: 'ch5-netze',
+    front: 'Wodurch unterscheiden sich Twisted Pair (CAT 5/6/7) und Glasfaser auf Layer 1?',
+    back: '**Twisted Pair:** verdrillte Kupferpaare (RJ45/GG45, CAT 5 bis 100 MBit/s, CAT 6/6A bis 10 GBit/s). **Glasfaser:** Lichtimpulse per LED/Laser und Totalreflexion an der Fotodiode (`> 1 TBit/s`, hohe Reichweite, schwer abhörbar).',
+    tag: 'Layer 1',
+  },
+  {
+    id: 'fc-5-7',
+    chapterId: 'ch5-netze',
+    front: 'Wie funktioniert Bit Stuffing mit dem Flag `01111110` (`0x7E`)?',
+    back: 'Nach **fünf aufeinanderfolgenden `1`-Bits** in den Nutzdaten fügt der Sender automatisch ein **`0`-Bit** ein; der Empfänger entfernt dieses Zusatzbit wieder, sodass `01111110` exklusiv Rahmengrenzen markiert.',
+    tag: 'Framing',
+  },
+  {
+    id: 'fc-5-8',
+    chapterId: 'ch5-netze',
+    front: 'Worin unterscheiden sich CSMA/CD (Ethernet) und CSMA/CA (WLAN)?',
+    back: '**CSMA/CD** hört beim Senden mit, bricht bei Kollision ab und wartet exponentiellen Backoff. **CSMA/CA** im WLAN kann nicht gleichzeitig senden/hören (Hidden Station), wartet vorab einen zufälligen Backoff ab, nutzt ACKs und optional **RTS/CTS**.',
+    tag: 'Medienzugriff',
+  },
+  {
+    id: 'fc-5-9',
+    chapterId: 'ch5-netze',
+    front: 'Welche Mindest-Hamming-Distanz braucht ein Code, um `d` Bitfehler zu erkennen bzw. zu korrigieren?',
+    back: 'Bis zu `d` Fehler **erkennen:** Mindestdistanz `d + 1`. Bis zu `d` Fehler **korrigieren:** Mindestdistanz `2d + 1`. (Beispiel Distanz `5`: `4` erkennen, `2` korrigieren.)',
+    tag: 'Fehlercodes',
+  },
+  {
+    id: 'fc-5-10',
+    chapterId: 'ch5-netze',
+    front: 'Auf welchen OSI-Schichten arbeiten Repeater, Hub, Bridge, Switch und Router?',
+    back: '**Repeater & Hub:** Layer 1 (alles an alle Ports). **Bridge & Switch:** Layer 2 (MAC-Adressen gelernt, getrennte Kollisionsdomänen). **Router:** Layer 3 (IP-Adressen & Routingtabellen).',
+    tag: 'Netzkomponenten',
+  },
+  {
+    id: 'fc-5-11',
+    chapterId: 'ch5-netze',
+    front: 'Wie berechnet man Netzadresse und Broadcastadresse einer IPv4-Adresse mit CIDR `/n`?',
+    back: '**Netzadresse:** `IP AND Netzmaske` (alle `32 - n` Hostbits auf `0`). **Broadcastadresse:** alle `32 - n` Hostbits auf `1`. Nutzbare Hosts liegen dazwischen.',
+    tag: 'IPv4 & CIDR',
+  },
+  {
+    id: 'fc-5-12',
+    chapterId: 'ch5-netze',
+    front: 'Was ändert sich unterwegs beim Weg eines IP-Pakets über mehrere Router und was bleibt gleich?',
+    back: 'Die **IP-Zieladresse** bleibt gleich (Endempfänger), die **TTL** sinkt pro Router um `1` (und Checksum wird angepasst). Die **MAC-Zieladresse** des Frames wechselt an jedem Hop zum nächsten Router.',
+    tag: 'Routing & Hop',
+  },
+  {
+    id: 'fc-5-13',
+    chapterId: 'ch5-netze',
+    front: 'Wie arbeitet ARP und was zeigt `ip neigh show` in Linux?',
+    back: 'ARP fragt per Layer-2-Broadcast im lokalen LAN „Wer hat diese IP?“ und erhält per Unicast die zugehörige MAC-Adresse für den ARP-Cache. `ip neigh show` listet diese Nachbarn inkl. `lladdr` und Status (`REACHABLE`, `INCOMPLETE`).',
+    tag: 'ARP',
+  },
+  {
+    id: 'fc-5-14',
+    chapterId: 'ch5-netze',
+    front: 'Was bedeutet **Longest Prefix Match** in einer Routingtabelle und wozu dient `0.0.0.0/0`?',
+    back: 'Treffen mehrere Routen auf eine Ziel-IP zu, gewinnt die spezifischste Route mit dem **längsten Präfix** (`/n`). `0.0.0.0/0` ist die **Default Route** (Standardroute), die nur greift, wenn keine spezifischere Route passt.',
+    tag: 'Routingtabelle',
+  },
+];
+
+export const part2Glossary: GlossaryEntry[] = [
+  // Kapitel 4: Dateisysteme & RAID
+  {
+    id: 'gl-chs-lba',
+    term: 'CHS & LBA',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Blockadressierung auf Datenträgern: CHS über physische Koordinaten (Cylinder, Head, Sector; Sektor ab 1), LBA als fortlaufende Blocknummer `0..N-1` (Standard bei HDDs/SSDs).',
+    example: 'LBA = (c · H + h) · S + (s - 1)',
+    relatedLessonId: 'ch4-festplatten-partitionierung',
+  },
+  {
+    id: 'gl-zugriffszeit',
+    term: 'HDD-Zugriffszeit',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Summe aus Positionierzeit (Seek Time des Kopfs), Latenzzeit (Rotation bis zum Sektor) und Übertragungszeit.',
+    relatedLessonId: 'ch4-festplatten-partitionierung',
+  },
+  {
+    id: 'gl-mbr-gpt',
+    term: 'MBR vs. GPT',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Partitionstabellen-Formate: MBR erlaubt max. 4 primäre Partitionen und 2 TiB; GPT unterstützt > 2 TiB, > 128 Partitionen und redundante Header.',
+    relatedLessonId: 'ch4-festplatten-partitionierung',
+  },
+  {
+    id: 'gl-hardlink-softlink',
+    term: 'Hard Link vs. Soft Link',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Hard Link (`ln`) teilt denselben Inode innerhalb einer Partition (Link-Count); Soft Link (`ln -s`) besitzt einen eigenen Inode mit dem Zielpfad als Text und funktioniert partitionsübergreifend.',
+    example: 'ln -s /var/log/syslog log_link',
+    relatedLessonId: 'ch4-datei-verzeichnis',
+  },
+  {
+    id: 'gl-geratedatei-fifo',
+    term: 'Gerätedatei & FIFO (Named Pipe)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'UNIX-Spezialdateien: Blockorientierte (`b`, z. B. `/dev/sda`) und zeichenorientierte (`c`, z. B. Terminal) Hardware-Schnittstellen sowie FIFOs (`p`, `mkfifo`) für synchronisierte Prozesskommunikation.',
+    relatedLessonId: 'ch4-datei-verzeichnis',
+  },
+  {
+    id: 'gl-unix-rechte',
+    term: 'UNIX-Zugriffsrechte (rwx / Oktal)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Neun Zugriffsbits (`r=4`, `w=2`, `x=1`) für User (`u`), Group (`g`) und Other (`o`), gesetzt via `chmod`. Bei Verzeichnissen bedeutet `x` Durchqueren (`cd`).',
+    example: 'chmod 755 skript.sh',
+    relatedLessonId: 'ch4-rechte-benutzer',
+  },
+  {
+    id: 'gl-chmod-chown',
+    term: 'chmod / chown / chgrp',
+    category: 'Werkzeuge',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'UNIX-Befehle zur Rechteverwaltung: `chmod` ändert Zugriffsbits (oktal/symbolisch), `chown` den Besitzer und `chgrp` die zugeordnete Gruppe (i. d. R. nur root).',
+    example: 'chmod u+w,go-x datei.txt',
+    relatedLessonId: 'ch4-rechte-benutzer',
+  },
+  {
+    id: 'gl-fat',
+    term: 'FAT (File Allocation Table)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Einfaches Dateisystem mit globaler Cluster-Verkettungstabelle am Partitionsanfang; hohe Kompatibilität, aber langsam bei großen wahlfreien Zugriffen und ohne UNIX-Rechte.',
+    relatedLessonId: 'ch4-dateisystem-implementierung',
+  },
+  {
+    id: 'gl-inode',
+    term: 'Inode',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Zentrale UNIX-Metadatenstruktur pro Datei (Typ, Rechte, UID/GID, Größe, Link-Count sowie direkte und einfach/zweifach/dreifach indirekte Blockzeiger) — ohne den Dateinamen.',
+    relatedLessonId: 'ch4-dateisystem-implementierung',
+  },
+  {
+    id: 'gl-journaling',
+    term: 'Journaling',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Schreibverfahren (Ext3/Ext4, NTFS, APFS, XFS), das Änderungen vorab in einem Protokoll (Journal) festhält, um Inkonsistenzen nach Abstürzen zu vermeiden.',
+    relatedLessonId: 'ch4-dateisystem-implementierung',
+  },
+  {
+    id: 'gl-vfs',
+    term: 'VFS (Virtual File System)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Kernel-Abstraktionsschicht, über die Anwendungen via einheitlicher POSIX-API (`open`, `read`, `write`) transparent auf verschiedene Dateisysteme zugreifen.',
+    relatedLessonId: 'ch4-dateisystem-implementierung',
+  },
+  {
+    id: 'gl-raid',
+    term: 'RAID (Level 0 / 1 / 5)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Verbund physischer Platten zu einem logischen Laufwerk: RAID 0 = Striping (keine Redundanz), RAID 1 = Mirroring (50 % Verlust), RAID 5 = verteilte Parität (`N-1`, 1 Ausfall toleriert).',
+    relatedLessonId: 'ch4-raid',
+  },
+  {
+    id: 'gl-lvm',
+    term: 'LVM (PV / VG / LV & Extents)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Logical Volume Management abstrahiert Partitionen: Physical Volumes (`PV`) bilden eine Volume Group (`VG`), aus der Logical Volumes (`LV`) in Extent-Einheiten (`PE`/`LE`, Standard 4 MiB) geschnitten werden.',
+    relatedLessonId: 'ch4-lvm-verschluesselung',
+  },
+  {
+    id: 'gl-fde-luks',
+    term: 'FDE (LUKS / BitLocker / FileVault)',
+    category: 'Dateisysteme & RAID',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Full Disk Encryption verschlüsselt Datenträger-Blöcke transparent unterhalb des Dateisystems und schützt die Vertraulichkeit im ausgeschalteten Zustand.',
+    relatedLessonId: 'ch4-lvm-verschluesselung',
+  },
+  {
+    id: 'gl-tar-gpg',
+    term: 'tar & gpg',
+    category: 'Werkzeuge',
+    chapterId: 'ch4-dateisysteme',
+    shortDef:
+      'Archivierungs- und Verschlüsselungswerkzeuge in der UNIX-Pipe: `tar -cf - "$1"` packt rekursiv nach `stdout`, `gpg -c` verschlüsselt den Stream symmetrisch mit Passwort.',
+    example: 'tar -cf - "$1" | gpg -c > "$1.tar.gpg"',
+    relatedLessonId: 'ch4-datei-verzeichnis',
+  },
+
+  // Kapitel 5: Netze & Layer
+  {
+    id: 'gl-rechnernetz-vs',
+    term: 'Rechnernetz vs. Verteiltes System',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Verbund autonomer Computer: Im Rechnernetz ist die Verteilung für Benutzer sichtbar; im verteilten System macht eine Middleware die Verteilung transparent.',
+    relatedLessonId: 'ch5-motivation-klassifikation',
+  },
+  {
+    id: 'gl-kenngroessen',
+    term: 'Bandbreite / Baud / Datenrate / RTT',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Bandbreite (Hz) = nutzbare Frequenzspanne; Baud = Signaländerungen/s; Datenrate (Bit/s) = Brutto-Bitrate; Durchsatz = real gemessene Rate; Latenz = einfache Verzögerung; RTT = Hin- und Rücklaufzeit.',
+    relatedLessonId: 'ch5-netz-kenngroessen',
+  },
+  {
+    id: 'gl-manchester-64b66b',
+    term: 'Manchester- & 64b/66b-Codierung',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Leitungscodierungen für Taktsynchronisation durch garantierte Flankenwechsel: Manchester codiert pro Bit einen Pegelwechsel (50 % Overhead), `64b/66b` nutzt nur 2 Synchronbits pro 64 Nutzbits.',
+    relatedLessonId: 'ch5-netz-kenngroessen',
+  },
+  {
+    id: 'gl-fttc-vectoring',
+    term: 'FTTC & Vectoring (DSL)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'DSL-Techniken: FTTC verlegt Glasfaser bis zum Outdoor-DSLAM nahe am Kunden; Vectoring rechnet elektromagnetisches Übersprechen benachbarter Kupferadern heraus.',
+    relatedLessonId: 'ch5-netz-kenngroessen',
+  },
+  {
+    id: 'gl-osi-modell',
+    term: 'ISO/OSI-Referenzmodell & IP-Stack',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      '7-schichtiges theoretisches Netzmodell (Physical, Data Link, Network, Transport, Session, Presentation, Application); der 4-schichtige IP-Stack fasst Session/Presentation/Application sowie L1/L2 zusammen.',
+    relatedLessonId: 'ch5-osi-schichtenmodell',
+  },
+  {
+    id: 'gl-kapselung',
+    term: 'Kapselung & Protokollstack',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Die Gesamtheit der Protokolle über alle Schichten. Beim Senden fügt jede Schicht eigene Header/Trailer um die Daten der höheren Schicht hinzu, beim Empfänger werden sie schichtweise entfernt.',
+    relatedLessonId: 'ch5-osi-schichtenmodell',
+  },
+  {
+    id: 'gl-uebertragungsmedien',
+    term: 'Twisted Pair & Glasfaser',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Physische Layer-1-Medien: Twisted Pair (verdrillte Kupferadern, CAT 5/6/7, RJ45/GG45) und Lichtwellenleiter/Glasfaser (Totalreflexion per LED/Laser für `> 1 TBit/s`).',
+    relatedLessonId: 'ch5-layer1',
+  },
+  {
+    id: 'gl-modulation-modem',
+    term: 'Modulation (AM/FM) & Modem',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Aufprägen digitaler Daten auf ein Trägersignal über Amplitude (AM) oder Frequenz (FM); ein Modem (Modulator/Demodulator) wandelt zwischen Bits und moduliertem Signal.',
+    relatedLessonId: 'ch5-layer1',
+  },
+  {
+    id: 'gl-llc-mac',
+    term: 'LLC & MAC (Layer 2)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Teilschichten der Sicherungsschicht: LLC verbindet hardwareunabhängig zu Layer 3 und prüft per 32-Bit-CRC; MAC verwaltet Hardware-Adressen, Rahmengrenzen und Medienzugriff.',
+    relatedLessonId: 'ch5-layer2',
+  },
+  {
+    id: 'gl-bit-stuffing',
+    term: 'Bit Stuffing',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Framing-Verfahren mit Flag `01111110` (`0x7E`): Nach fünf aufeinanderfolgenden `1`-Bits in Nutzdaten fügt der Sender ein `0`-Bit ein, damit Nutzdaten nicht als Frame-Ende gelten.',
+    relatedLessonId: 'ch5-layer2',
+  },
+  {
+    id: 'gl-csmacd-csmaca',
+    term: 'CSMA/CD vs. CSMA/CA',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Zufallszugriffsverfahren: CSMA/CD (Ethernet) erkennt Kollisionen beim Senden und nutzt exponentiellen Backoff; CSMA/CA (WLAN) vermeidet Kollisionen vorab per Backoff, ACK und optional RTS/CTS.',
+    relatedLessonId: 'ch5-layer2',
+  },
+  {
+    id: 'gl-crc-hamming',
+    term: 'CRC & Hamming-Distanz',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Fehlerverfahren auf Layer 2: CRC prüft per binärer Polynomdivision (XOR); Hamming-Distanz misst unterschiedliche Bits (`d+1` zum Erkennen, `2d+1` zum Korrigieren von `d` Fehlern).',
+    relatedLessonId: 'ch5-layer2',
+  },
+  {
+    id: 'gl-netzkomponenten',
+    term: 'Repeater, Hub, Bridge & Switch',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Aktive Koppelelemente: Repeater/Hub verstärken bzw. verteilen Signale auf Layer 1 an alle Ports; Bridge und Switch arbeiten auf Layer 2 anhand gelernter MAC-Adressen.',
+    relatedLessonId: 'ch5-layer2',
+  },
+  {
+    id: 'gl-ipv4-cidr',
+    term: 'IPv4 & CIDR-Subnetz',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      '32-Bit-Adresse, die per Präfix `/n` bzw. Netzmaske flexibel in `n` Netzbits und `32-n` Hostbits geteilt wird. `IP AND Maske` ergibt die Netzadresse.',
+    example: '192.168.178.107/24 -> Maske 255.255.255.0',
+    relatedLessonId: 'ch5-layer3',
+  },
+  {
+    id: 'gl-arp',
+    term: 'ARP (Address Resolution Protocol)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Ermittelt im lokalen Layer-2-Netz per Broadcast-Request die zur IP-Adresse passende MAC-Adresse und speichert sie temporär im ARP-Cache.',
+    example: 'ip neigh show',
+    relatedLessonId: 'ch5-layer3',
+  },
+  {
+    id: 'gl-routing-lpm',
+    term: 'Longest Prefix Match & Default Gateway',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Router wählen bei mehreren passenden Einträgen die Route mit der längsten Präfixmaske; greift keine spezifische Route, übernimmt die Standardroute `0.0.0.0/0` (Default Gateway).',
+    example: 'ip route -> default via 192.168.178.1 dev eno1',
+    relatedLessonId: 'ch5-layer3',
+  },
+  {
+    id: 'gl-nat-icmp',
+    term: 'NAT, TTL & ICMP (`ping` / `traceroute`)',
+    category: 'Werkzeuge',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'NAT übersetzt private IPv4-Adressen am Router (SNAT/DNAT); TTL begrenzt Router-Hops; ICMP liefert Diagnosemeldungen (`Time exceeded`, `Echo Request/Reply`) für `ping` und `traceroute`.',
+    example: 'ip addr && ip neigh show && ip route',
+    relatedLessonId: 'ch5-layer3',
+  },
+];

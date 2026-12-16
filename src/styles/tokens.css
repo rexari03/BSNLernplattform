@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light;
+
+  /* Core Surfaces — Warm Archival Paper */
+  --bg-canvas: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fffdf9;
+  --bg-subtle: #f2ece1;
+  --bg-muted: #e7dfd1;
+
+  /* Typography */
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-tertiary: #78716c;
+  --text-inverse: #fffdf9;
+
+  /* Borders & Crisp Tactile Offsets (no muddy blur shadows) */
+  --border-subtle: #e2d9c9;
+  --border-strong: #c9bfa9;
+  --border-ink: #1c1917;
+  --shadow-sm: 0 1px 0 var(--border-strong);
+  --shadow-md: 0 2px 0 var(--border-strong);
+  --shadow-lg: 0 6px 0 rgba(28, 25, 23, 0.14);
+  --shadow-tactile: 0 3px 0 var(--border-ink);
+  --dot-color: rgba(28, 25, 23, 0.085);
+
+  /* Brand & Playful Accents (Craft Teal + Warm Coral, zero purple/indigo) */
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: rgba(15, 118, 110, 0.09);
+  --accent-border: rgba(15, 118, 110, 0.32);
+
+  --playful: #e15b32;
+  --playful-soft: rgba(225, 91, 50, 0.1);
+  --playful-border: rgba(225, 91, 50, 0.32);
+
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.09);
+  --success-border: rgba(21, 128, 61, 0.3);
+
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.09);
+  --warning-border: rgba(180, 83, 9, 0.32);
+
+  --danger: #be123c;
+  --danger-soft: rgba(190, 18, 60, 0.09);
+  --danger-border: rgba(190, 18, 60, 0.3);
+
+  --info: #0369a1;
+  --info-soft: rgba(3, 105, 161, 0.09);
+  --info-border: rgba(3, 105, 161, 0.3);
+
+  --purple: #9f3a52;
+  --purple-soft: rgba(159, 58, 82, 0.09);
+  --purple-border: rgba(159, 58, 82, 0.3);
+
+  /* Code Surfaces & Syntax */
+  --code-bg: #171614;
+  --code-surface: #211f1c;
+  --code-border: #33302b;
+  --code-text: #f3efe6;
+  --code-muted: #9e9689;
+  --code-line-highlight: rgba(45, 212, 191, 0.16);
+  --inline-code-bg: #eee7da;
+  --inline-code-text: #1c1917;
+
+  /* Syntax tokens */
+  --syn-keyword: #7dd3fc;
+  --syn-type: #5eead4;
+  --syn-string: #fda4af;
+  --syn-number: #fcd34d;
+  --syn-comment: #8b8378;
+  --syn-preproc: #fb923c;
+  --syn-func: #bef264;
+  --syn-operator: #d6d0c4;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.35rem;
+  --space-6: 1.75rem;
+  --space-7: 2.25rem;
+  --space-8: 3rem;
+
+  /* Layout metrics */
+  --sidebar-width: 276px;
+  --topbar-height: 58px;
+  --content-max: 980px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 11px;
+  --radius-tag: 5px;
+
+  /* Expressive Typography */
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Warm Matte Drafting Board — zero neon-on-dark */
+  --bg-canvas: #161614;
+  --bg-surface: #1e1e1b;
+  --bg-elevated: #242420;
+  --bg-subtle: #2a2a25;
+  --bg-muted: #35342e;
+
+  --text-primary: #f5f1e8;
+  --text-secondary: #b5afa4;
+  --text-tertiary: #8a8479;
+  --text-inverse: #141412;
+
+  --border-subtle: #32312b;
+  --border-strong: #4a483f;
+  --border-ink: #0b0b09;
+  --shadow-sm: 0 1px 0 var(--border-ink);
+  --shadow-md: 0 2px 0 var(--border-ink);
+  --shadow-lg: 0 6px 0 rgba(0, 0, 0, 0.42);
+  --shadow-tactile: 0 3px 0 var(--border-ink);
+  --dot-color: rgba(245, 241, 232, 0.06);
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-border: rgba(45, 212, 191, 0.34);
+
+  --playful: #fb8c62;
+  --playful-soft: rgba(251, 140, 98, 0.13);
+  --playful-border: rgba(251, 140, 98, 0.34);
+
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --success-border: rgba(74, 222, 128, 0.34);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.34);
+
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.12);
+  --danger-border: rgba(251, 113, 133, 0.34);
+
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.34);
+
+  --purple: #f472b6;
+  --purple-soft: rgba(244, 114, 182, 0.12);
+  --purple-border: rgba(244, 114, 182, 0.34);
+
+  --code-bg: #11110f;
+  --code-surface: #191916;
+  --code-border: #2e2d27;
+  --code-text: #f3efe6;
+  --code-muted: #8a8479;
+  --code-line-highlight: rgba(45, 212, 191, 0.16);
+  --inline-code-bg: #2a2924;
+  --inline-code-text: #99f6e4;
+}
