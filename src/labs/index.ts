@@ -57,9 +57,9 @@ export const LAB_METADATA: LabMeta[] = [
     id: 'network-stack',
     chapterNumber: 5,
     chapterId: 'ch5-netze',
-    title: 'OSI-Stack-, Netzmetrik- & IPv4/ARP-Labor',
-    subtitle: 'Kapselungs-Tracer (L7→L1), Bandbreite/Latenz/RTT-Rechner, CIDR-Subnetting & ARP/Routing',
-    topics: ['OSI vs. TCP/IP', 'Latenz & Codierung', 'IPv4/CIDR & ARP'],
+    title: 'OSI-Stack-, IPv4/IPv6- & TCP-Labor',
+    subtitle: 'Kapselungs-Tracer (L7→L1), Latenz/Codierung, IPv4/ARP, IPv6/EUI-64/NDP & TCP 3-Wege-Handshake',
+    topics: ['OSI vs. TCP/IP', 'IPv4/CIDR & ARP', 'IPv6/EUI-64 & TCP'],
     defaultTab: 'osi',
   },
 ];

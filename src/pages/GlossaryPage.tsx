@@ -177,7 +177,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ onNavigate }) => {
                 { id: 'scheduling', label: 'Prozesse & Scheduling' },
                 { id: 'paging-ram', label: 'Paging & RAM' },
                 { id: 'fs-chmod-raid', label: 'chmod, Links & RAID' },
-                { id: 'net-osi-ip', label: 'OSI, Metriken & IPv4' },
+                { id: 'net-osi-ip', label: 'OSI, IPv4/IPv6 & TCP/UDP' },
               ] as const
             ).map((t) => (
               <button
@@ -497,6 +497,43 @@ echo 'Hallo $USER'   # Ausgabe: Hallo $USER`}
                       <tr>
                         <td><strong>Linux Netz-Tools</strong></td>
                         <td><code className="inline-code">ip addr</code> (IPs/CIDR), <code className="inline-code">ip neigh show</code> (ARP-Cache IP ↔ MAC), <code className="inline-code">ip route</code> (Routingtabelle &amp; Gateway).</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="table-card">
+                <div className="table-title">IPv6-Präfixe, EUI-64, NDP &amp; Layer 4 (TCP vs. UDP)</div>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Thema</th>
+                        <th>Regel / Werte</th>
+                        <th>Klausur-Merksatz</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>IPv6-Präfixe</strong></td>
+                        <td><code className="inline-code">2000::/3</code> Global · <code className="inline-code">FC00::/7</code> ULA · <code className="inline-code">FE80::/10</code> Link Local · <code className="inline-code">FF00::/8</code> Multicast</td>
+                        <td>128 Bit (64 Netz + 64 Interface ID), fester 40-B-Header, <code className="inline-code">::</code> höchstens einmal.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>EUI-64 &amp; NDP</strong></td>
+                        <td>MAC + <code className="inline-code">FF-FE</code> mittig + 7. Bit invertieren · Solicited Node <code className="inline-code">FF02::1:FF</code> + letzte 24 Bit</td>
+                        <td>IPv6-Multicast-MAC: <code className="inline-code">33:33:</code> + letzte 32 Bit; kein Broadcast nötig.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>TCP (Header ≥ 20 B)</strong></td>
+                        <td>3-Wege-Handshake: <code className="inline-code">SYN(x)</code> → <code className="inline-code">SYN-ACK(y, x+1)</code> → <code className="inline-code">ACK(x+1, y+1)</code></td>
+                        <td>Verbindungsorientiert, zuverlässig (Seq/Ack), Phantom Byte <code className="inline-code">+1</code> bei SYN/FIN, Slow Start.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>UDP (Header 8 B) &amp; Ports</strong></td>
+                        <td>Src/Dst Port (16 Bit), Length, Checksum · Well-known: <code className="inline-code">25</code> SMTP, <code className="inline-code">80</code> HTTP, <code className="inline-code">110</code> POP3</td>
+                        <td>Verbindungslos, keine Überlastkontrolle — optimal für VoIP, Videostreaming &amp; Multicast.</td>
                       </tr>
                     </tbody>
                   </table>

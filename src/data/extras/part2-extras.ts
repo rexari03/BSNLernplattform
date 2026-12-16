@@ -325,9 +325,9 @@ export const learningPaths: LearningPath[] = [
   },
   {
     id: 'lp-netzwerk-architektur',
-    title: 'Netzwerk-Architektur: Layer 1 bis IPv4/ARP',
+    title: 'Netzwerk-Architektur: Layer 1 bis Layer 4 (IPv4/IPv6 & TCP/UDP)',
     description:
-      'Der komplette Netz-Durchlauf durch Kapitel 5: Von Klassifikation und Kenngrößen über das OSI-Modell bis zu Ethernet/WLAN, IPv4, ARP und Routing.',
+      'Der komplette Netz-Durchlauf durch Kapitel 5: Von Klassifikation und Kenngrößen über OSI, Ethernet/WLAN und IPv4/ARP bis zu IPv6, Multicast/NDP sowie TCP und UDP.',
     accentColor: '#be123c',
     lessonIds: [
       'ch5-motivation-klassifikation',
@@ -336,9 +336,11 @@ export const learningPaths: LearningPath[] = [
       'ch5-layer1',
       'ch5-layer2',
       'ch5-layer3',
+      'ch5-ipv6-multicast-ndp',
+      'ch5-layer4-tcp-udp',
     ],
     connectionNote:
-      'Erklärt Bottom-Up und Top-Down, wie aus Anwendungsdaten auf Layer 7 über TCP, IP, ARP und MAC schließlich physische Bits auf der Leitung werden.',
+      'Erklärt Bottom-Up und Top-Down, wie aus Anwendungsdaten über TCP/UDP-Segmente, IPv4/IPv6-Pakete, ARP/NDP und Ethernet-Frames physische Bits auf der Leitung werden.',
   },
 ];
 
@@ -542,6 +544,76 @@ export const part2Flashcards: Flashcard[] = [
     front: 'Was bedeutet **Longest Prefix Match** in einer Routingtabelle und wozu dient `0.0.0.0/0`?',
     back: 'Treffen mehrere Routen auf eine Ziel-IP zu, gewinnt die spezifischste Route mit dem **längsten Präfix** (`/n`). `0.0.0.0/0` ist die **Default Route** (Standardroute), die nur greift, wenn keine spezifischere Route passt.',
     tag: 'Routingtabelle',
+  },
+  {
+    id: 'fc-5-15',
+    chapterId: 'ch5-netze',
+    front: 'Wie arbeiten IGMP, PIM und IGMP Snooping bei Multicast zusammen?',
+    back: '**IGMP** steuert Client ↔ Router (*Host Membership Report* / *Query*), **PIM** baut Router ↔ Router einen zyklenfreien Routing-Baum auf, und **IGMP Snooping** erlaubt Layer-2-Switches gezieltes Weiterleiten nur an interessierte Ports.',
+    tag: 'Multicast',
+  },
+  {
+    id: 'fc-5-16',
+    chapterId: 'ch5-netze',
+    front: 'Wie wird aus einer IPv6-Multicast-Adresse die zugehörige Layer-2-Multicast-MAC berechnet?',
+    back: 'Präfix **`33:33:`** plus die letzten **32 Bit** der IPv6-Multicast-Adresse (Beispiel: `FF02::1:FF0A:1` → `33:33:FF:0A:00:01`). Bei IPv4: `01:00:5e:` + letzte 23 Bit.',
+    tag: 'Multicast-MAC',
+  },
+  {
+    id: 'fc-5-17',
+    chapterId: 'ch5-netze',
+    front: 'Welche festen Eigenschaften besitzt der IPv6-Header im Vergleich zu IPv4?',
+    back: 'Feste Länge von **40 Bytes** (128-Bit-Quell-/Zieladresse, `Hop Limit` statt TTL, `Next Header` für Folgeprotokoll oder Extension Headers, `Flow Label`, `Diff. Services`, `Payload Length`) — keine Header-Prüfsumme im Basis-Header.',
+    tag: 'IPv6-Header',
+  },
+  {
+    id: 'fc-5-18',
+    chapterId: 'ch5-netze',
+    front: 'Welche beiden Regeln gelten beim Verkürzen von IPv6-Adressen?',
+    back: '1) Führende Nullen innerhalb jedes 16-Bit-Blocks streichen (`0600` → `600`). 2) Zusammenhängende Null-Blöcke **höchstens einmal** durch `::` ersetzen (`ADCF:0005:0:0:0:0:0600:FEDC` → `ADCF:5::600:FEDC`).',
+    tag: 'IPv6-Notation',
+  },
+  {
+    id: 'fc-5-19',
+    chapterId: 'ch5-netze',
+    front: 'Ordne die IPv6-Präfixe `2000::/3`, `FC00::/7`, `FE80::/10`, `FF00::/8` und `::1` zu.',
+    back: '`2000::/3` = Global Unicast, `FC00::/7` = Unique Local (privat), `FE80::/10` = Link Local (nur LAN), `FF00::/8` = Multicast (`FF02::/16` Link Local Multicast), `::1` = Loopback.',
+    tag: 'IPv6-Präfixe',
+  },
+  {
+    id: 'fc-5-20',
+    chapterId: 'ch5-netze',
+    front: 'Wie erzeugt EUI-64 eine 64-Bit-Interface-ID aus einer 48-Bit-MAC-Adresse?',
+    back: 'Mittig zwischen Byte 3 und Byte 4 **`FF-FE`** einschieben und das **7. Bit von links** (U/L-Bit, `0x02` im 1. Byte) invertieren. Bsp.: `00-12-7F-EB-6B-40` → `0212:7FFF:FEEB:6B40`.',
+    tag: 'EUI-64',
+  },
+  {
+    id: 'fc-5-21',
+    chapterId: 'ch5-netze',
+    front: 'Wie löst das Neighbor Discovery Protocol (NDP) unter IPv6 eine MAC-Adresse ohne Broadcast auf?',
+    back: 'Per **Neighbor Solicitation** an die **Solicited Node Multicast Address** (`FF02::1:FF` + letzte 24 Bit der Ziel-IPv6). Der Zielhost antwortet direkt per Unicast mit **Neighbor Advertisement**.',
+    tag: 'NDP',
+  },
+  {
+    id: 'fc-5-22',
+    chapterId: 'ch5-netze',
+    front: 'Was ist ein Socket, was eine TCP-Verbindung und welche Well-known Ports muss man kennen?',
+    back: '**Socket** = `IP-Adresse + 16-Bit-Port`; **TCP-Verbindung** = Socket-Paar (Sender + Empfänger). Well-known Ports (`1`–`1023`): z. B. `25` = SMTP, `80` = HTTP, `110` = POP3.',
+    tag: 'Ports & Sockets',
+  },
+  {
+    id: 'fc-5-23',
+    chapterId: 'ch5-netze',
+    front: 'Wie läuft der TCP 3-Wege-Handshake ab und wofür steht das „Phantom Byte“?',
+    back: '1) `SYN=1, Seq=x` → 2) `SYN=1, ACK=1, Seq=y, Ack=x+1` → 3) `ACK=1, Seq=x+1, Ack=y+1`. Das `+1` (Phantom Byte) gibt `SYN` und `FIN` eine eigene Sequenznummer zur eindeutigen Bestätigung.',
+    tag: 'TCP Handshake',
+  },
+  {
+    id: 'fc-5-24',
+    chapterId: 'ch5-netze',
+    front: 'Worin unterscheiden sich TCP und UDP hinsichtlich Header, Zuverlässigkeit und Einsatz?',
+    back: '**TCP** (≥ 20 B Header): verbindungsorientiert, zuverlässig (Seq/Ack, Window Size, Slow Start) für HTTP/SMTP. **UDP** (fest 8 B Header): verbindungslos, unzuverlässig ohne Überlastkontrolle — ideal für VoIP, Videostreaming & Multicast.',
+    tag: 'TCP vs. UDP',
   },
 ];
 
@@ -845,5 +917,99 @@ export const part2Glossary: GlossaryEntry[] = [
       'NAT übersetzt private IPv4-Adressen am Router (SNAT/DNAT); TTL begrenzt Router-Hops; ICMP liefert Diagnosemeldungen (`Time exceeded`, `Echo Request/Reply`) für `ping` und `traceroute`.',
     example: 'ip addr && ip neigh show && ip route',
     relatedLessonId: 'ch5-layer3',
+  },
+  {
+    id: 'gl-multicast-igmp-pim',
+    term: 'Multicast, IGMP, PIM & IGMP Snooping',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'One-to-Many-Paketversand ohne Broadcast: IGMP meldet Gruppenbeitritte (Client ↔ Router), PIM baut Router-Bäume auf und IGMP Snooping lässt Switches gezielt weiterleiten (L2-MAC `33:33:` + letzte 32 Bit bei IPv6).',
+    example: 'FF02::1:FF0A:1 -> 33:33:FF:0A:00:01',
+    relatedLessonId: 'ch5-ipv6-multicast-ndp',
+  },
+  {
+    id: 'gl-ipv6-header',
+    term: 'IPv6-Header & Adressverkürzung',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      '128-Bit-Adressen (8 × 16-Bit-Hex-Blöcke; führende Nullen streichen, `::` höchstens einmal) und fester 40-Byte-Basis-Header mit `Hop Limit`, `Next Header` und `Flow Label`.',
+    example: 'ADCF:0005:0:0:0:0:0600:FEDC -> ADCF:5::600:FEDC',
+    relatedLessonId: 'ch5-ipv6-multicast-ndp',
+  },
+  {
+    id: 'gl-ipv6-praefixe',
+    term: 'IPv6-Präfixe & Scopes',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Wichtigste Präfixe: `2000::/3` (Global Unicast), `FC00::/7` (Unique Local), `FE80::/10` (Link Local, kein Routing), `FF00::/8` (Multicast), `FF02::/16` (Link Local Multicast), `::1` (Loopback).',
+    relatedLessonId: 'ch5-ipv6-multicast-ndp',
+  },
+  {
+    id: 'gl-eui64',
+    term: 'EUI-64 (Interface-ID-Autokonfiguration)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Leitet eine 64-Bit-IPv6-Interface-ID aus einer 48-Bit-MAC ab: mittig `FF-FE` einfügen und das 7. Bit von links (U/L-Bit, `0x02` im 1. Byte) invertieren.',
+    example: '00-12-7F-EB-6B-40 -> FE80::0212:7FFF:FEEB:6B40',
+    relatedLessonId: 'ch5-ipv6-multicast-ndp',
+  },
+  {
+    id: 'gl-ndp-solicited-node',
+    term: 'NDP & Solicited Node Multicast',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Ersetzt ARP unter IPv6 ohne Broadcast: Neighbor Solicitation geht an `FF02::1:FF` + letzte 24 Bit der Ziel-IPv6; der gesuchte Host antwortet per Unicast-Neighbor-Advertisement.',
+    example: '2001:638:614:1700::ABCD:E001 -> FF02::1:FFCD:E001',
+    relatedLessonId: 'ch5-ipv6-multicast-ndp',
+  },
+  {
+    id: 'gl-layer4-ports-sockets',
+    term: 'Ports, Sockets & Segmente (Layer 4)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Layer 4 ist die erste Ende-zu-Ende-Schicht. 16-Bit-Ports (`0`–`65.535`; Well-known `1`–`1023`, z. B. 25 SMTP, 80 HTTP, 110 POP3) adressieren Prozesse; ein Socket ist `IP + Port`, ein TCP-Segment die Layer-4-PDU.',
+    relatedLessonId: 'ch5-layer4-tcp-udp',
+  },
+  {
+    id: 'gl-tcp-handshake',
+    term: 'TCP 3-Wege-Handshake & Seq/Ack',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Verbindungsaufbau per `SYN (Seq=x)` → `SYN-ACK (Seq=y, Ack=x+1)` → `ACK (Seq=x+1, Ack=y+1)`. Sequence Numbers sichern Reihenfolge, Acknowledgement Numbers erkennen Paketverluste.',
+    relatedLessonId: 'ch5-layer4-tcp-udp',
+  },
+  {
+    id: 'gl-phantom-byte',
+    term: 'Phantom Byte (TCP SYN / FIN)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Logisches `+1` im TCP-Sequenznummernraum für `SYN`- und `FIN`-Flags trotz 0 Bytes Nutzdaten, damit Steuersegmente eindeutig per `Ack` quittiert werden können.',
+    relatedLessonId: 'ch5-layer4-tcp-udp',
+  },
+  {
+    id: 'gl-tcp-fin-slowstart',
+    term: 'TCP-Abbau (FIN) & Slow Start',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Jede Senderichtung endet separat mit `FIN` + `ACK` (dazwischen halb geschlossen). Slow Start beginnt mit kleiner Senderate und steigert sie bis zum ersten Paketverlust.',
+    relatedLessonId: 'ch5-layer4-tcp-udp',
+  },
+  {
+    id: 'gl-udp',
+    term: 'UDP (User Datagram Protocol)',
+    category: 'Netze & Layer',
+    chapterId: 'ch5-netze',
+    shortDef:
+      'Verbindungsloses Layer-4-Protokoll mit festem 8-Byte-Header (`Src Port`, `Dst Port`, `Length`, optionale `Checksum`): unzuverlässig ohne Überlastkontrolle, aber minimal-latent für VoIP, Videostreaming und Multicast.',
+    relatedLessonId: 'ch5-layer4-tcp-udp',
   },
 ];

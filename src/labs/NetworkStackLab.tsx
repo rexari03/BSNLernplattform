@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -11,12 +12,14 @@ import {
   Pause,
   Play,
   Radio,
+  RotateCcw,
   Router,
   Server,
+  ShieldCheck,
 } from 'lucide-react';
 import type { LabProps } from '../types/course';
 
-type NetworkTab = 'osi' | 'metrics' | 'ipv4-arp';
+type NetworkTab = 'osi' | 'metrics' | 'ipv4-arp' | 'ipv6-tcp';
 type DeviceType = 'hub' | 'switch' | 'router';
 type EncodingType = 'nrz' | 'manchester' | '8b10b' | '64b66b';
 
@@ -215,9 +218,64 @@ function formatDurationSeconds(sec: number): string {
   return `${hours.toFixed(2)} h (${(hours / 24).toFixed(2)} Tage)`;
 }
 
+function parseMacBytes(str: string): number[] | null {
+  const cleaned = str.trim().replace(/[:-]/g, '');
+  if (!/^[0-9a-fA-F]{12}$/.test(cleaned)) return null;
+  const bytes: number[] = [];
+  for (let i = 0; i < 12; i += 2) {
+    bytes.push(parseInt(cleaned.slice(i, i + 2), 16));
+  }
+  return bytes;
+}
+
+function hex2(n: number): string {
+  return n.toString(16).toUpperCase().padStart(2, '0');
+}
+
+function shortenIpv6(raw: string): { valid: boolean; step1: string; shortened: string; error?: string } {
+  const parts = raw.trim().toUpperCase().split(':');
+  if (parts.length !== 8 || parts.some((p) => !/^[0-9A-F]{1,4}$/.test(p))) {
+    return {
+      valid: false,
+      step1: '—',
+      shortened: '—',
+      error: 'Bitte 8 vollständige 16-Bit-Hex-Blöcke eingeben (z. B. ADCF:0005:0000:0000:0000:0000:0600:FEDC).',
+    };
+  }
+  const stripped = parts.map((p) => p.replace(/^0+/, '') || '0');
+  const step1 = stripped.join(':');
+
+  // Find longest consecutive run of '0' (length >= 2)
+  let bestStart = -1;
+  let bestLen = 0;
+  let curStart = -1;
+  let curLen = 0;
+  for (let i = 0; i < stripped.length; i += 1) {
+    if (stripped[i] === '0') {
+      if (curStart === -1) curStart = i;
+      curLen += 1;
+      if (curLen > bestLen) {
+        bestStart = curStart;
+        bestLen = curLen;
+      }
+    } else {
+      curStart = -1;
+      curLen = 0;
+    }
+  }
+
+  let shortened = step1;
+  if (bestLen >= 2) {
+    const left = stripped.slice(0, bestStart).join(':');
+    const right = stripped.slice(bestStart + bestLen).join(':');
+    shortened = `${left}::${right}`;
+  }
+  return { valid: true, step1, shortened };
+}
+
 export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => {
   const validTab = (t?: string): NetworkTab => {
-    if (t === 'metrics' || t === 'ipv4-arp') return t;
+    if (t === 'metrics' || t === 'ipv4-arp' || t === 'ipv6-tcp') return t;
     return 'osi';
   };
 
@@ -434,6 +492,111 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
     setDestIpInput(dest);
   };
 
+  // =========================================================
+  // Tab 4: IPv6 / EUI-64 / NDP & TCP Handshake Stepper
+  // =========================================================
+  const [macInput, setMacInput] = useState<string>('00-12-7F-EB-6B-40');
+  const [ipv6FullInput, setIpv6FullInput] = useState<string>('ADCF:0005:0000:0000:0000:0000:0600:FEDC');
+  const [tcpStep, setTcpStep] = useState<number>(0);
+  const [clientIsn, setClientIsn] = useState<number>(1000);
+  const [serverIsn, setServerIsn] = useState<number>(5000);
+
+  const eui64Calc = useMemo(() => {
+    const bytes = parseMacBytes(macInput);
+    if (!bytes) return null;
+    const inserted = [bytes[0], bytes[1], bytes[2], 0xff, 0xfe, bytes[3], bytes[4], bytes[5]];
+    const flippedFirst = bytes[0] ^ 0x02;
+    const eui = [flippedFirst, bytes[1], bytes[2], 0xff, 0xfe, bytes[3], bytes[4], bytes[5]];
+    const g1 = `${hex2(eui[0])}${hex2(eui[1])}`;
+    const g2 = `${hex2(eui[2])}${hex2(eui[3])}`;
+    const g3 = `${hex2(eui[4])}${hex2(eui[5])}`;
+    const g4 = `${hex2(eui[6])}${hex2(eui[7])}`;
+    const linkLocal = `FE80::${g1}:${g2}:${g3}:${g4}`;
+    // Solicited Node Multicast uses last 24 bits: eui[5], eui[6], eui[7]
+    const solNodeIp = `FF02::1:FF${hex2(eui[5])}:${hex2(eui[6])}${hex2(eui[7])}`;
+    const solNodeMac = `33:33:FF:${hex2(eui[5])}:${hex2(eui[6])}:${hex2(eui[7])}`;
+    return {
+      firstBefore: hex2(bytes[0]),
+      firstAfter: hex2(flippedFirst),
+      insertedStr: inserted.map(hex2).join('-'),
+      euiStr: eui.map(hex2).join('-'),
+      linkLocal,
+      solNodeIp,
+      solNodeMac,
+    };
+  }, [macInput]);
+
+  const ipv6ShortResult = useMemo(() => shortenIpv6(ipv6FullInput), [ipv6FullInput]);
+
+  const tcpSteps = useMemo(() => {
+    const x = clientIsn;
+    const y = serverIsn;
+    return [
+      {
+        title: '1. Verbindungsaufbau: SYN (Client → Server)',
+        dir: 'c2s' as const,
+        flags: ['SYN'],
+        seq: x,
+        ack: 0,
+        payload: 0,
+        state: 'SYN-SENT',
+        note: `Client wählt zufällige Initial Sequence Number (ISN) x = ${x} und sendet SYN=1. Keine Nutzdaten, aber SYN verbraucht 1 Phantom Byte.`,
+      },
+      {
+        title: '2. Antwort: SYN-ACK (Server → Client)',
+        dir: 's2c' as const,
+        flags: ['SYN', 'ACK'],
+        seq: y,
+        ack: x + 1,
+        payload: 0,
+        state: 'SYN-RECEIVED',
+        note: `Server wählt eigene ISN y = ${y} und bestätigt Client-SYN wegen des Phantom Bytes mit Ack = x + 1 = ${x + 1}.`,
+      },
+      {
+        title: '3. Abschluss Handshake: ACK (Client → Server)',
+        dir: 'c2s' as const,
+        flags: ['ACK'],
+        seq: x + 1,
+        ack: y + 1,
+        payload: 0,
+        state: 'ESTABLISHED',
+        note: `Client bestätigt Server-SYN mit Ack = y + 1 = ${y + 1}. Der 3-Wege-Handshake ist fertig — ab jetzt fließen Nutzdaten!`,
+      },
+      {
+        title: '4. Datenübertragung: 1.460 Bytes Segment (Client → Server)',
+        dir: 'c2s' as const,
+        flags: ['ACK', 'PSH'],
+        seq: x + 1,
+        ack: y + 1,
+        payload: 1460,
+        state: 'ESTABLISHED (Slow Start)',
+        note: `Client sendet Bytes ${x + 1}..${x + 1460}. Der Server quittiert im Gegenzug mit Ack = ${x + 1461} (nächstes erwartetes Byte).`,
+      },
+      {
+        title: '5. Abbau einleiten: FIN (Client → Server)',
+        dir: 'c2s' as const,
+        flags: ['FIN', 'ACK'],
+        seq: x + 1461,
+        ack: y + 1,
+        payload: 0,
+        state: 'HALB GESCHLOSSEN',
+        note: `Client schließt seine Senderichtung mit FIN=1 (wieder +1 Phantom Byte). Der Server quittiert mit Ack = ${x + 1462} und darf noch Restdaten senden.`,
+      },
+      {
+        title: '6. Gegenrichtung schließen: FIN (Server → Client) + finales ACK',
+        dir: 's2c' as const,
+        flags: ['FIN', 'ACK'],
+        seq: y + 1,
+        ack: x + 1462,
+        payload: 0,
+        state: 'CLOSED',
+        note: `Server sendet sein eigenes FIN=1 (Seq = ${y + 1}). Nach dem letzten ACK (Ack = ${y + 2}) des Clients ist die TCP-Verbindung vollständig abgebaut.`,
+      },
+    ];
+  }, [clientIsn, serverIsn]);
+
+  const currentTcp = tcpSteps[tcpStep];
+
   const renderBinaryBitsSplit = (bin32: string, prefixLen: number) => {
     const octets = [0, 8, 16, 24].map((start) => bin32.slice(start, start + 8));
     let bitIndex = 0;
@@ -469,11 +632,11 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
         <div className="lab-title-group">
           <div className="lab-title">
             <Network size={18} style={{ color: 'var(--accent)' }} />
-            Netzwerk-Stack-, Metriken- &amp; IPv4/ARP-Labor
+            Netzwerk-Stack-, IPv4/IPv6- &amp; TCP-Labor
           </div>
           {!compact && (
             <div className="lab-subtitle">
-              ISO/OSI-Kapselung, Bandbreite &amp; Latenz (Übung 5) sowie IPv4-Subnetze, Longest Prefix Match &amp; ARP (Übung 7)
+              ISO/OSI-Kapselung, Bandbreite &amp; Latenz, IPv4/ARP sowie IPv6/EUI-64/NDP &amp; TCP 3-Wege-Handshake
             </div>
           )}
         </div>
@@ -489,7 +652,7 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
           onClick={() => setActiveTab('osi')}
         >
           <Layers size={14} />
-          1. ISO/OSI vs. TCP/IP &amp; Kapselung
+          1. ISO/OSI vs. TCP/IP
         </button>
         <button
           type="button"
@@ -499,7 +662,7 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
           onClick={() => setActiveTab('metrics')}
         >
           <Clock size={14} />
-          2. Bandbreite, Latenz &amp; Codierung
+          2. Metriken &amp; Codierung
         </button>
         <button
           type="button"
@@ -509,7 +672,17 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
           onClick={() => setActiveTab('ipv4-arp')}
         >
           <Globe size={14} />
-          3. IPv4/CIDR, Routing &amp; ARP
+          3. IPv4/CIDR &amp; ARP
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ipv6-tcp'}
+          className={`lab-tab ${activeTab === 'ipv6-tcp' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ipv6-tcp')}
+        >
+          <ShieldCheck size={14} />
+          4. IPv6/EUI-64 &amp; TCP
         </button>
       </div>
 
@@ -1247,6 +1420,304 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
               </div>
             </div>
           </>
+        )}
+
+        {/* =======================================================
+            TAB 4: IPv6 / EUI-64 / NDP & TCP 3-WEGE-HANDSHAKE
+           ======================================================= */}
+        {activeTab === 'ipv6-tcp' && (
+          <div className="lab-grid-2">
+            {/* Left: EUI-64, Solicited Node Multicast & IPv6 Shortener */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
+              <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  EUI-64-Autokonfiguration &amp; NDP Solicited-Node-Rechner
+                </div>
+                <div className="lab-controls">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setMacInput('00-12-7F-EB-6B-40')}
+                  >
+                    Vorlesung: 00-12-7F-EB-6B-40
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setMacInput('00-60-97-02-6E-A5')}
+                  >
+                    NDP Host B: 00-60-97-02-6E-A5
+                  </button>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="ipv6-mac-input"
+                    style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.25rem' }}
+                  >
+                    48-Bit-MAC-Adresse:
+                  </label>
+                  <input
+                    id="ipv6-mac-input"
+                    type="text"
+                    value={macInput}
+                    onChange={(e) => setMacInput(e.target.value)}
+                    placeholder="00-12-7F-EB-6B-40"
+                    style={{
+                      width: '100%',
+                      padding: '0.45rem 0.65rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1.5px solid var(--border-strong)',
+                      background: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.82rem',
+                    }}
+                  />
+                </div>
+
+                {eui64Calc ? (
+                  <div className="lab-status-banner info" style={{ fontSize: '0.79rem', overflowWrap: 'anywhere' }}>
+                    <div>
+                      <strong>1. + FF-FE mittig:</strong> <code className="inline-code">{eui64Calc.insertedStr}</code>
+                    </div>
+                    <div style={{ marginTop: '0.25rem' }}>
+                      <strong>2. 7. Bit (U/L, 0x02) flippen:</strong>{' '}
+                      <code className="inline-code">{eui64Calc.firstBefore} → {eui64Calc.firstAfter}</code> · EUI-64:{' '}
+                      <code className="inline-code">{eui64Calc.euiStr}</code>
+                    </div>
+                    <div style={{ marginTop: '0.35rem' }}>
+                      <strong>Link-Local IPv6:</strong>{' '}
+                      <code className="inline-code">{eui64Calc.linkLocal}</code>
+                    </div>
+                    <div style={{ marginTop: '0.25rem' }}>
+                      <strong>NDP Solicited Node IP:</strong>{' '}
+                      <code className="inline-code">{eui64Calc.solNodeIp}</code>
+                    </div>
+                    <div style={{ marginTop: '0.25rem' }}>
+                      <strong>Layer-2-Multicast-MAC:</strong>{' '}
+                      <code className="inline-code">{eui64Calc.solNodeMac}</code>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="lab-status-banner warning" style={{ fontSize: '0.79rem' }}>
+                    Bitte eine gültige 48-Bit-MAC-Adresse eingeben (12 Hex-Ziffern mit <code className="inline-code">-</code> oder <code className="inline-code">:</code>).
+                  </div>
+                )}
+              </div>
+
+              <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  IPv6-Adressverkürzer (Regel 1 &amp; 2)
+                </div>
+                <input
+                  aria-label="Vollständige IPv6-Adresse"
+                  type="text"
+                  value={ipv6FullInput}
+                  onChange={(e) => setIpv6FullInput(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.45rem 0.65rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1.5px solid var(--border-strong)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.79rem',
+                  }}
+                />
+                {ipv6ShortResult.valid ? (
+                  <div style={{ fontSize: '0.79rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', overflowWrap: 'anywhere' }}>
+                    <div>
+                      <strong>Schritt 1 (führende Nullen weg):</strong>{' '}
+                      <code className="inline-code">{ipv6ShortResult.step1}</code>
+                    </div>
+                    <div>
+                      <strong>Schritt 2 (einmalig ::):</strong>{' '}
+                      <code className="inline-code">{ipv6ShortResult.shortened}</code>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="lab-status-banner warning" style={{ fontSize: '0.78rem' }}>
+                    {ipv6ShortResult.error}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right: TCP 3-Way Handshake, Data & FIN Teardown Stepper */}
+            <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  TCP 3-Wege-Handshake, Daten &amp; FIN-Abbau
+                </div>
+                <span className="badge badge-accent">Status: {currentTcp.state}</span>
+              </div>
+
+              <div className="lab-controls">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={tcpStep === 0}
+                  onClick={() => setTcpStep((s) => Math.max(0, s - 1))}
+                >
+                  <ChevronLeft size={14} />
+                  Zurück
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={tcpStep === tcpSteps.length - 1}
+                  onClick={() => setTcpStep((s) => Math.min(tcpSteps.length - 1, s + 1))}
+                >
+                  Nächster Schritt
+                  <ChevronRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setTcpStep(0)}
+                >
+                  <RotateCcw size={13} />
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setClientIsn(clientIsn === 1000 ? 4200 : 1000);
+                    setServerIsn(serverIsn === 5000 ? 9100 : 5000);
+                  }}
+                >
+                  ISN wechseln (x={clientIsn}, y={serverIsn})
+                </button>
+              </div>
+
+              {/* Active segment visualization */}
+              <div
+                key={tcpStep}
+                className="reveal-soft"
+                style={{
+                  padding: '0.8rem',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--code-bg)',
+                  border: '1.5px solid var(--code-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.5rem',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--syn-type)' }}>Client (:51432)</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--syn-keyword)' }}>
+                    {currentTcp.dir === 'c2s' ? (
+                      <>
+                        <span>Sendet Segment</span>
+                        <ArrowRight size={15} />
+                      </>
+                    ) : (
+                      <>
+                        <ArrowLeft size={15} />
+                        <span>Antwortet</span>
+                      </>
+                    )}
+                  </span>
+                  <span style={{ color: 'var(--syn-string)' }}>Server (:80 HTTP)</span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  {(['SYN', 'ACK', 'FIN', 'PSH'] as const).map((flag) => {
+                    const active = currentTcp.flags.includes(flag);
+                    return (
+                      <span
+                        key={flag}
+                        className={active ? 'token-pop' : undefined}
+                        style={{
+                          padding: '0.22rem 0.5rem',
+                          borderRadius: 'var(--radius-sm)',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          border: `1px solid ${active ? 'var(--accent)' : 'var(--code-border)'}`,
+                          background: active ? 'var(--accent-soft)' : 'transparent',
+                          color: active ? 'var(--syn-type)' : 'var(--code-muted)',
+                        }}
+                      >
+                        {flag}={active ? '1' : '0'}
+                      </span>
+                    );
+                  })}
+                  <span
+                    style={{
+                      padding: '0.22rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      background: 'var(--warning-soft)',
+                      color: 'var(--syn-number)',
+                      border: '1px solid var(--code-border)',
+                    }}
+                  >
+                    Seq={currentTcp.seq}
+                  </span>
+                  <span
+                    style={{
+                      padding: '0.22rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      background: 'var(--info-soft)',
+                      color: 'var(--syn-keyword)',
+                      border: '1px solid var(--code-border)',
+                    }}
+                  >
+                    Ack={currentTcp.ack}
+                  </span>
+                  <span
+                    style={{
+                      padding: '0.22rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.75rem',
+                      color: 'var(--code-muted)',
+                      border: '1px solid var(--code-border)',
+                    }}
+                  >
+                    Daten={currentTcp.payload} B
+                  </span>
+                </div>
+              </div>
+
+              <div className="lab-status-banner info" style={{ fontSize: '0.8rem' }}>
+                <strong>{currentTcp.title}:</strong> {currentTcp.note}
+              </div>
+
+              {/* Step selector list */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                {tcpSteps.map((s, idx) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    onClick={() => setTcpStep(idx)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '0.38rem 0.6rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1.5px solid ${idx === tcpStep ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                      background: idx === tcpStep ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.77rem',
+                      fontWeight: idx === tcpStep ? 700 : 500,
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </section>

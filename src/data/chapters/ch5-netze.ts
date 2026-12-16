@@ -3,13 +3,13 @@ import { Chapter } from '../../types/course';
 export const ch5Netze: Chapter = {
   id: 'ch5-netze',
   number: 5,
-  title: 'Rechnernetze, OSI-Modell & IP',
+  title: 'Rechnernetze, OSI, IPv4/IPv6 & Layer 4',
   shortTitle: 'Netze & Layer',
   subtitle:
-    'Klassifikation, Netz-Kenngrößen, ISO/OSI vs. TCP/IP, Layer 1 (Medien), Layer 2 (MAC/CRC/Switches) & Layer 3 (IPv4/ARP/Routing)',
+    'Klassifikation, Kenngrößen, OSI vs. TCP/IP, Layer 1–3 (IPv4/ARP), IPv6/Multicast/NDP & Layer 4 (TCP/UDP)',
   accentColor: '#be123c',
   iconName: 'Network',
-  lectureRef: 'Vorlesung Kapitel 5–7 · Betriebssysteme und Netzwerke',
+  lectureRef: 'Vorlesung Kapitel 5–8 · Betriebssysteme und Netzwerke',
   learningGoals: [
     'Rechnernetze von verteilten Systemen abgrenzen sowie Netze nach Übertragungstechnik (Punkt-zu-Punkt vs. Broadcast) und logischem Bezug klassifizieren.',
     'Bandbreite (Hz), Signalfrequenz (Baud), Datenrate (Bit/s), Durchsatz, Latenz und RTT sauber unterscheiden und Übertragungszeiten berechnen.',
@@ -17,11 +17,13 @@ export const ch5Netze: Chapter = {
     'Übertragungsmedien (Koax, Twisted Pair, Glasfaser, WLAN), Modulation (AM/FM) und Codierung (Manchester, 64b/66b) auf Layer 1 einordnen.',
     'Layer 2 (LLC/MAC, Framing, CSMA/CD vs. CSMA/CA, Ethernet/WLAN, Parität/CRC/Hamming-Distanz, Repeater/Hub/Bridge/Switch) beherrschen.',
     'IPv4-Subnetze/CIDR berechnen, das Zusammenspiel von IP, ARP und Routing (Longest Prefix Match) verstehen sowie ip addr, ip neigh und ip route lesen.',
+    'Multicasting (IGMP, PIM, IGMP Snooping, Multicast-MACs), IPv6-Adressen/Präfixe, EUI-64-Autokonfiguration und Neighbor Discovery (NDP) sicher anwenden.',
+    'Layer 4 als erste Ende-zu-Ende-Schicht verstehen: Ports, Sockets, TCP (Header, 3-Wege-Handshake, Phantom Byte, Seq/Ack, FIN, Slow Start) und UDP vergleichen.',
   ],
   labId: 'network-stack',
-  labTitle: 'Netzwerk-Stack-, Metriken- & IPv4-Labor',
+  labTitle: 'Netzwerk-Stack-, IPv4/IPv6- & TCP-Labor',
   labDescription:
-    'Verfolge die Paketkapselung durch alle OSI-Schichten, berechne Satelliten-Latenz und Durchsatz interaktiv und teste IPv4-CIDR-Subnetze samt ARP- und Routing-Entscheidung.',
+    'Verfolge die Paketkapselung durch alle OSI-Schichten, berechne Satelliten-Latenz, teste IPv4-CIDR & ARP, erzeuge IPv6/EUI-64/Solicited-Node-Adressen und spiele den TCP 3-Wege-Handshake Schritt für Schritt durch.',
   lessons: [
     {
       id: 'ch5-motivation-klassifikation',
@@ -955,7 +957,7 @@ ip route
         'ARP löst im lokalen LAN per Broadcast IP-Adressen zu MAC-Adressen auf (ip neigh show).',
         'Router wählen nach Longest Prefix Match; 0.0.0.0/0 ist die Default Route, TTL verhindert Routingschleifen und ICMP liefert Diagnose (ping, traceroute).',
       ],
-      relatedLessonIds: ['ch5-layer2', 'ch5-osi-schichtenmodell', 'ch1-benutzung-shell'],
+      relatedLessonIds: ['ch5-layer2', 'ch5-ipv6-multicast-ndp', 'ch5-layer4-tcp-udp'],
       quiz: [
         {
           id: 'q-ch5-6-cidr',
@@ -1027,6 +1029,417 @@ ip route
           explanation:
             '`INCOMPLETE` im ARP-Cache zeigt an, dass der Host per ARP nach der MAC-Adresse gefragt hat, jedoch noch keine Antwort eingetroffen ist.',
           difficulty: 'klausur',
+        },
+      ],
+    },
+    {
+      id: 'ch5-ipv6-multicast-ndp',
+      chapterId: 'ch5-netze',
+      number: '5.7',
+      title: 'IPv6, Multicasting & Neighbor Discovery (NDP)',
+      subtitle: 'Multicast statt Broadcast (IGMP/PIM/Snooping), 128-Bit-IPv6-Header & Präfixe, EUI-64-Autokonfiguration & NDP',
+      readingTimeMin: 12,
+      tags: ['IPv6', 'Multicast', 'IGMP', 'PIM', 'EUI-64', 'NDP', 'Solicited-Node'],
+      summary:
+        'IPv6 löst die IPv4-Adressknappheit mit 128-Bit-Adressen, einem schlanken 40-Byte-Header und Autokonfiguration (EUI-64). Gleichzeitig schafft IPv6 Broadcast komplett ab und ersetzt ihn – auch bei der MAC-Auflösung über NDP – durch gezielten Multicast.',
+      sections: [
+        {
+          id: 'ch5-7-multicast',
+          heading: '1. Versandarten & Multicasting (IGMP, PIM, IGMP Snooping)',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Bei **Unicast** (One to One) muss ein Sender bei vielen Empfängern (z. B. Videostream) für jeden einzelnen Empfänger ein eigenes Paket schicken – das erzeugt hohe Redundanz. Bei **Broadcast** (One to All, Ethernet `FF:FF:FF:FF:FF:FF`) muss jeder Teilnehmer im LAN jedes Paket auswerten, auch wenn es ihn nicht betrifft (wie bei ARP). In großen IPv6-Netzen skaliert Broadcast nicht mehr – deshalb verzichtet IPv6 vollständig darauf und setzt auf **Multicast** (One to Many) sowie **Anycast** (One to Any, Zustellung an ein Interface einer Gruppe).',
+            },
+            {
+              type: 'table',
+              title: 'Multicast-Steuerung und Layer-2-Abbildung',
+              headers: ['Mechanismus', 'Ebene / Partner', 'Aufgabe'],
+              rows: [
+                ['**IGMP** (Internet Group Management Protocol)', 'Client ↔ Router', 'Clients melden ihren Gruppenbeitritt per **Host Membership Report**; Router prüfen periodisch mit **Host Membership Query**, ob noch aktive Mitglieder existieren, und entfernen „tote“ Clients.'],
+                ['**PIM** (Protocol Independent Multicast)', 'Router ↔ Router', 'Baut auf Basis des Unicast-Routings (z. B. RIPv2) einen zyklenfreien Routing-Baum auf. Pakete fließen nur in Netze mit mindestens einem Gruppenmitglied.'],
+                ['**IGMP Snooping**', 'Layer-2-Switch (liest L3-IGMP mit)', 'Da Clients ihren Beitritt nur dem Router melden, belauscht der Switch die IGMP-Nachrichten an seinen Ports und leitet Multicast gezielt nur an interessierte Ports weiter.'],
+                ['**Multicast-MAC (Layer 2)**', 'Hardware-Filter der NIC', '**IPv6:** `33:33:xx:xx:xx:xx` (letzte **32 Bit** der Multicast-IP, z. B. `FF02::1:FF0A:1` → `33:33:FF:0A:00:01`). **IPv4:** `01:00:5e:xx:xx:xx` (letzte **23 Bit**).'],
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'warning',
+              title: 'Nachteile von Multicast',
+              body: 'Multicast funktioniert nur mit **verbindungslosen** Protokollen (wie UDP) und bietet nur **Best Effort Service**: keine Versandgarantie, keine Überlastbehandlung, keine Reihenfolgeerhaltung und keine Duplikatverhinderung.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-7-ipv6-header-notation',
+          heading: '2. IPv6: Ziele, 40-Byte-Header, Schreibweise & Präfixe',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Die Gründe für IPv6 sind vor allem die **IPv4-Adressknappheit** (IoT), Probleme von privaten Adressen + NAT bei direkter Host-zu-Host-Kommunikation, fehlende ursprünglich mitgedachte Sicherheit sowie wachsende Kernrouter-Routingtabellen. (Versionsnummer 5 war bereits für ein experimentelles Protokoll vergeben.) IPv6 bietet **128 Bit** Adressraum (`2^128 ≈ 3,4 · 10^38` Adressen, rund `7,3 · 10^23` pro m² Erdoberfläche): standardmäßig **64 Bit Netzanteil** (`2^64` Netze) + **64 Bit Host-Anteil / Interface ID** (`2^64` Hosts pro Netz).',
+            },
+            {
+              type: 'table',
+              title: 'Der feste 40-Byte-IPv6-Header (optionale Angaben in Extension Headers)',
+              headers: ['Feld', 'Größe', 'Funktion'],
+              rows: [
+                ['**Version**', '4 Bit', 'Immer `6`.'],
+                ['**Diff. Services**', '8 Bit', 'Priorisierung / Quality of Service (QoS).'],
+                ['**Flow Label**', '20 Bit', 'Markiert zusammengehörige Pakete eines Datenstroms.'],
+                ['**Payload Length**', '16 Bit', 'Länge der Nutzlast in Bytes (max. 64 KB, ohne 40-Byte-Header).'],
+                ['**Next Header**', '8 Bit', 'Folgeprotokoll (z. B. TCP, UDP) oder Verweis auf einen Extension Header.'],
+                ['**Hop Limit**', '8 Bit', 'Entspricht IPv4-TTL: jeder Router dekrementiert um 1; bei `0` verworfen.'],
+                ['**Source & Destination Address**', 'je 128 Bit (16 B)', 'Absender- und Ziel-IPv6-Adresse.'],
+              ],
+            },
+            {
+              type: 'code',
+              language: 'text',
+              title: 'IPv6-Schreibweise (8 × 16-Bit-Hex-Blöcke) & Verkürzungsregeln',
+              code: `Vollständig : ADCF:0005:0000:0000:0000:0000:0600:FEDC
+Schritt 1   : ADCF:5:0:0:0:0:600:FEDC        (führende Nullen je Block weglassen)
+Schritt 2   : ADCF:5::600:FEDC               (0-Blöcke EINMALIG durch :: ersetzen!)
+
+Praxisbeispiel Präfixe (64-Bit-Netzanteil = Global Routing Prefix + Subnet ID):
+- HsH gesamt          : /48 -> 2^(64 - 48) = 2^16 = 65.536 Subnetze
+- Abteilung Informatik: /56 -> 2^(64 - 56) = 2^8  = 256 Subnetze`,
+              caption: 'Die Kurzform :: darf höchstens einmal pro IPv6-Adresse vorkommen, da die Position sonst mehrdeutig wäre.',
+            },
+            {
+              type: 'table',
+              title: 'Wichtige IPv6-Präfixe, Scopes (Global vs. Link Local) & Sonderadressen',
+              headers: ['Präfix / Adresse', 'Binärer Beginn', 'Bedeutung'],
+              rows: [
+                ['`2000::/3`', '`001`', '**Global Unicast Address** (weltweit eindeutig, im Internet geroutet)'],
+                ['`FC00::/7`', '`1111 110`', '**Unique Local Unicast** (privat, intern geroutet, im Internet ungültig)'],
+                ['`FE80::/10`', '`1111 1110 10`', '**Link Local Unicast** (nur im lokalen LAN, kein Routing)'],
+                ['`FF00::/8`', '`1111 1111`', '**Multicast** (allgemein)'],
+                ['`FF02::/16`', '`1111 1111 0000 0010`', '**Link Local Multicast** (nur im lokalen LAN)'],
+                ['`::` / `::1`', 'alle 0 / `0…01`', '**Nicht spezifizierte Adresse** / **Loopback** (analog `127.0.0.1`)'],
+              ],
+            },
+          ],
+        },
+        {
+          id: 'ch5-7-eui64-ndp',
+          heading: '3. EUI-64-Autokonfiguration & Neighbor Discovery Protocol (NDP)',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Für die automatische Vergabe einer 64-Bit-**Interface ID** aus der 48-Bit-MAC-Adresse (z. B. für die Link-Local-Adresse `fe80::/64`) nutzt IPv6 das **EUI-64-Verfahren**: Man schiebt genau in der Mitte der MAC-Adresse (zwischen Byte 3 und Byte 4) **`FF-FE`** ein und invertiert das **7. Bit von links** (U/L-Bit, entspricht Bitwert `0x02` im ersten Byte: `00` wird zu `02`).',
+            },
+            {
+              type: 'code',
+              language: 'text',
+              title: 'EUI-64-Beispiel & Solicited Node Multicast (NDP)',
+              code: `1) EUI-64 Autokonfiguration:
+   MAC-Adresse : 00-12-7F-EB-6B-40
+   + FF-FE     : 00-12-7F-FF-FE-EB-6B-40
+   U/L-Bit flip: 02-12-7F-FF-FE-EB-6B-40   (00 hex = 0000 0000 -> 0000 0010 = 02 hex)
+   Link-Local  : FE80::0212:7FFF:FEEB:6B40
+
+2) NDP statt ARP – Solicited Node Multicast (FF02::1:FF00:0000/104):
+   Ziel-IPv6   : 2001:638:614:1700::ABCD:E001  -> letzte 24 Bit: CD E001
+   Multicast-IP: FF02::1:FFCD:E001             (2^24 = 16,78 Mio. Gruppen -> kaum Overhead!)
+   L2-Ziel-MAC : 33:33:FF:CD:E0:01             (33:33 + letzte 32 Bit der Multicast-IP)`,
+              caption: 'NDP ersetzt ARP vollständig: Statt an alle Knoten (FF02::1) geht die Neighbor Solicitation nur an die Solicited-Node-Multicast-Gruppe.',
+            },
+            {
+              type: 'ordered',
+              title: 'Ablauf des Neighbor Discovery Protocol (NDP)',
+              items: [
+                '**Neighbor Solicitation (NS):** Host A sucht die MAC-Adresse von Host B (`FE80::260:97FF:FE02:6EA5`) und sendet eine NS-Nachricht per Multicast an `FF02::1:FF02:6EA5` (Ethernet-Ziel-MAC `33:33:FF:02:6E:A5`, Hop Limit `255`), inklusive eigener MAC-Adresse als Source Link-Layer Address.',
+                '**Neighbor Advertisement (NA):** Nur der gesuchte Host B ist Mitglied dieser Solicited-Node-Gruppe und antwortet per **Unicast** direkt an Host A mit seiner MAC-Adresse.',
+              ],
+            },
+            {
+              type: 'lab',
+              labId: 'network-stack',
+              initialTab: 'ipv6-tcp',
+              title: 'Interaktiver IPv6-Kürzer, EUI-64- & Solicited-Node-Rechner',
+              intro:
+                'Gib eine beliebige MAC-Adresse oder IPv6-Adresse ein und berechne sofort EUI-64, Link-Local-Adresse, Solicited Node Multicast und Layer-2-Multicast-MAC.',
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'IPv6 verzichtet auf Broadcast und nutzt Multicast: IGMP (Client <-> Router), PIM (Router <-> Router) und IGMP Snooping auf Switches.',
+        'Layer-2-Multicast-MAC: 33:33 + letzte 32 Bit der IPv6-Multicast-IP (bei IPv4: 01:00:5e + letzte 23 Bit).',
+        'IPv6 hat 128-Bit-Adressen (64 Bit Netz + 64 Bit Interface ID) und einen festen 40-Byte-Header (Hop Limit statt TTL, Next Header).',
+        'Verkürzung: führende Nullen je Block streichen und :: höchstens einmal für zusammenhängende 0-Blöcke verwenden.',
+        'EUI-64 fügt FF-FE mittig in die 48-Bit-MAC ein und invertiert das 7. Bit von links (U/L-Bit, 0x02 im 1. Byte).',
+        'NDP ersetzt ARP durch Neighbor Solicitation an die Solicited Node Multicast Address (FF02::1:FF + letzte 24 Bit) und Unicast-Neighbor-Advertisement.',
+      ],
+      relatedLessonIds: ['ch5-layer3', 'ch5-layer4-tcp-udp', 'ch5-layer2'],
+      quiz: [
+        {
+          id: 'q-ch5-7-ipv6-shorten',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-ipv6-multicast-ndp',
+          type: 'single-choice',
+          question:
+            'Welche verkürzte Schreibweise entspricht korrekt der IPv6-Adresse `ADCF:0005:0000:0000:0000:0000:0600:FEDC`?',
+          options: [
+            'ADCF:5::6:FEDC',
+            'ADCF:5::600:FEDC',
+            'ADCF::5::600:FEDC',
+            'ADCF:0005::600:FEDC::',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Nur führende Nullen dürfen entfallen (aus 0600 wird 600, nicht 6!), und :: darf höchstens einmal pro Adresse verwendet werden.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-7-eui64',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-ipv6-multicast-ndp',
+          type: 'single-choice',
+          question:
+            'Welche Link-Local-IPv6-Adresse entsteht per **EUI-64** aus der MAC-Adresse `00-12-7F-EB-6B-40`?',
+          options: [
+            'FE80::0012:7FFF:FEEB:6B40',
+            'FE80::0212:7FFF:FEEB:6B40',
+            'FE80::0212:7FFE:FFEB:6B40',
+            'FF02::0212:7FFF:FEEB:6B40',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Mittig FF-FE einschieben ergibt 00-12-7F-FF-FE-EB-6B-40; das Invertieren des 7. Bits (U/L-Bit, 0x02) macht aus 00 -> 02: FE80::0212:7FFF:FEEB:6B40.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-7-solicited-node',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-ipv6-multicast-ndp',
+          type: 'single-choice',
+          question:
+            'An welche **Solicited Node Multicast Address** und welche **Ethernet-MAC** sendet NDP eine Neighbor Solicitation für das Ziel `2001:638:614:1700::ABCD:E001`?',
+          options: [
+            'IPv6 FF02::1 und MAC FF:FF:FF:FF:FF:FF',
+            'IPv6 FF02::1:FFCD:E001 und MAC 33:33:FF:CD:E0:01',
+            'IPv6 FE80::1:FFCD:E001 und MAC 01:00:5E:CD:E0:01',
+            'IPv6 FF02::1:FFAB:CD01 und MAC 33:33:FF:AB:CD:01',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Solicited Node Multicast hängt die letzten 24 Bit (CD E001) an FF02::1:FF00:0000/104 -> FF02::1:FFCD:E001. Die IPv6-Multicast-MAC übernimmt die letzten 32 Bit nach 33:33 -> 33:33:FF:CD:E0:01.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-7-igmp-snooping',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-ipv6-multicast-ndp',
+          type: 'single-choice',
+          question:
+            'Welches Zusammenspiel sorgt bei Multicast dafür, dass Pakete nur interessierte Netze und Switch-Ports erreichen?',
+          options: [
+            'ARP zwischen Routern und DHCP Snooping auf dem Client',
+            'IGMP (Client ↔ Router), PIM (Router ↔ Router) und IGMP Snooping auf dem Layer-2-Switch',
+            'ICMP Echo Request zwischen allen Switches im LAN',
+            'NAT auf Layer 1 in Kombination mit Broadcast',
+          ],
+          correctIndex: 1,
+          explanation:
+            'IGMP meldet Gruppenbeitritte vom Client an den Router, PIM baut den zyklenfreien Routing-Baum zwischen Routern auf, und IGMP Snooping lässt Switches selektiv an interessierte Ports senden.',
+          difficulty: 'basis',
+        },
+      ],
+    },
+    {
+      id: 'ch5-layer4-tcp-udp',
+      chapterId: 'ch5-netze',
+      number: '5.8',
+      title: 'Layer 4 – Transportschicht (TCP und UDP)',
+      subtitle: 'Erste Ende-zu-Ende-Schicht, Ports & Sockets, TCP-Header, 3-Wege-Handshake & Phantom Byte, FIN-Abbau & UDP',
+      readingTimeMin: 12,
+      tags: ['Layer 4', 'TCP', 'UDP', 'Ports', 'Sockets', '3-Wege-Handshake', 'Phantom Byte'],
+      summary:
+        'Layer 4 ist die erste reine Ende-zu-Ende-Schicht: Sie adressiert über 16-Bit-Ports konkrete Prozesse auf Client und Server und liefert mit TCP einen zuverlässigen, verbindungsorientierten Datenstrom (3-Wege-Handshake, Seq/Ack, FIN) bzw. mit UDP einen schlanken, verbindungslosen Paketversand.',
+      sections: [
+        {
+          id: 'ch5-8-rolle-ports',
+          heading: '1. Aufgaben von Layer 4, Ports, Sockets & Segmente',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Layer 3 (IP) transportiert Pakete lediglich **von Host zu Host** – unzuverlässig (Verlust, Verfälschung, Überholen, Router-Überlast) und ohne zu wissen, welches Programm die Daten erhalten soll. **Layer 4 (Transport Layer)** löst genau das: Als **erste reine Ende-zu-Ende-Schicht** läuft sie ausschließlich auf den Endpunkten (Client/Server), nicht auf Zwischenroutern (diese enden bei Layer 3).',
+            },
+            {
+              type: 'bullets',
+              title: 'Zentrale Begriffe der Prozessadressierung',
+              items: [
+                '**Portnummer (16 Bit, `0`–`65.535`):** Identifiziert den sendenden bzw. empfangenden Prozess auf einem Rechner.',
+                '**Well-known Ports (`1`–`1023`, teils bis `1024`):** Standardisierte Server-Ports, z. B. **`25` = SMTP**, **`80` = HTTP**, **`110` = POP3**. Kurzlebige Client-Quellports liegen typischerweise in `1024`–`5000` (oder `> 5000`).',
+                '**Socket & Verbindung:** Ein **Socket** ist das Paar aus `IP-Adresse + Portnummer`. Eine **TCP-Verbindung** ist eindeutig durch das **Socket-Paar** (Sender-Socket + Empfänger-Socket) bestimmt.',
+                '**Segment:** Die Protokolldateneinheit auf Layer 4 heißt **Segment** und wird als Payload in ein IP-Paket (und dieses in einen Layer-2-Frame) verpackt.',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'ch5-8-tcp-handshake',
+          heading: '2. TCP: Header, 3-Wege-Handshake, Sequenznummern & FIN-Abbau',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: '**TCP (Transmission Control Protocol, RFC 793)** ist **verbindungsorientiert** (Aufbau → Datenübertragung → Abbau) und liefert einen **zuverlässigen, geordneten Datenstrom** über ein unzuverlässiges Netz: **Sequence Numbers** ordnen überholte Segmente wieder ein, **Acknowledgement Numbers** erkennen Paketverluste und lösen Neuübertragungen aus, und **Window Size** sowie **Slow Start** steuern Fluss und Überlast.',
+            },
+            {
+              type: 'table',
+              title: 'Der TCP-Header (mindestens 20 Bytes, bei Optionen länger)',
+              headers: ['Feld', 'Größe', 'Aufgabe'],
+              rows: [
+                ['**Source / Destination Port**', 'je 16 Bit', 'Adressierung von Quell- und Zielprozess.'],
+                ['**Sequence Number**', '32 Bit', 'Nummer des **ersten Nutzdaten-Bytes** dieses Segments (in der Praxis `ISN + Byte-Offset`).'],
+                ['**Acknowledgement Number**', '32 Bit', 'Nummer des **nächsten erwarteten Bytes** vom Partner (quittiert alle Bytes davor).'],
+                ['**TCP Header Length**', '4 Bit', 'Header-Länge in 32-Bit-Wörtern (Standard `5` = 20 Bytes).'],
+                ['**Flags**', '8 Bit', 'Steuerbits: `CWR`, `ECE`, `URG`, **`ACK`**, `PSH`, `RST`, **`SYN`**, **`FIN`**.'],
+                ['**Window Size / Checksum / Urgent**', 'je 16 Bit', 'Empfangsfenster (Flusskontrolle), Prüfsumme und Dringlichkeitszeiger (+ optionale Options).'],
+              ],
+            },
+            {
+              type: 'code',
+              language: 'text',
+              title: 'TCP 3-Wege-Handshake, Datenstrom-Segmentierung & FIN-Abbau',
+              code: `Client                                                Server
+  | --- 1. SYN=1, ACK=0, FIN=0 | Seq=x,   Ack=0   --> |  (Client wählt zufällige ISN x)
+  | <-- 2. SYN=1, ACK=1, FIN=0 | Seq=y,   Ack=x+1 --- |  (Server wählt ISN y, quittiert SYN: x+1)
+  | --- 3. SYN=0, ACK=1, FIN=0 | Seq=x+1, Ack=y+1 --> |  (Client quittiert SYN: y+1 -> Verbindung steht!)
+  |                                                   |
+  | --- Daten (Bytes 0..1459)  | Seq=0   (+ISN)   --> |  Server antwortet mit Ack=1460 (+ISN)
+  | --- Daten (Bytes 1460..2919)| Seq=1460 (+ISN) --> |  Server antwortet mit Ack=2920 (+ISN)
+  |                                                   |
+  | --- FIN=1 (halb geschlossen) -------------------> |  Server quittiert FIN mit ACK (Seq+1),
+  | <-- Server sendet ggf. Restdaten + eigenes FIN=1  |  danach schließt finales ACK komplett.`,
+              caption: 'Beide Richtungen werden unabhängig per FIN beendet; dazwischen ist die Verbindung halb geschlossen.',
+            },
+            {
+              type: 'callout',
+              variant: 'exam-trap',
+              title: 'Klausurklassiker: Warum +1 bei SYN und FIN („Phantom Byte“)?',
+              body: 'Obwohl ein reines `SYN`- oder `FIN`-Segment 0 Bytes Nutzdaten trägt, belegt es in der Sequenznummerierung **1 logisches Byte** (das *Phantom Byte*). Dadurch kann die Gegenseite den Empfang von `SYN` bzw. `FIN` eindeutig über `Ack = Seq + 1` bestätigen, sodass verlorene Steuersegmente zuverlässig erkannt und erneut gesendet werden.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-8-udp-vergleich',
+          heading: '3. UDP (8-Byte-Header) & Vergleich TCP vs. UDP',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: '**UDP (User Datagram Protocol)** verzichtet auf Verbindungsaufbau, Zuverlässigkeit und Fluss-/Überlastkontrolle. Sein Header ist fest **8 Bytes** kurz und besteht lediglich aus vier 16-Bit-Feldern: **Source Port**, **Destination Port**, **UDP Length** (Header + Nutzlast in Bytes) und optionaler **UDP Checksum**.',
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'TCP (verbindungsorientiert & zuverlässig)',
+              leftPoints: [
+                '**Header:** mindestens **20 Bytes** (mit Optionen größer).',
+                '**Stärken:** Zuverlässiger, geordneter Datenstrom; Prozessadressierung per Ports; passt Senderate automatisch bis zum Paketverlust an.',
+                '**Schwächen:** Verbindungsaufbau-Overhead (3-Wege-Handshake), höhere Latenz, beginnt langsam (**Slow Start**).',
+                '**Einsatz:** HTTP/HTTPS, SMTP, POP3, Dateiübertragungen.',
+              ],
+              rightTitle: 'UDP (verbindungslos & leichtgewichtig)',
+              rightPoints: [
+                '**Header:** fest **8 Bytes** (`Src Port`, `Dst Port`, `Length`, optionale `Checksum`).',
+                '**Stärken:** Extrem einfach, kein Verbindungsaufbau, minimale Latenz, Prozess-zu-Prozess per Ports, unterstützt **Multicast**.',
+                '**Schwächen:** Unzuverlässig (verlorene Pakete bleiben weg), keine Reihenfolgegarantie, keine Fluss- oder Überlastkontrolle.',
+                '**Einsatz:** Multimedia (**VoIP**, **Videostreaming**), Echtzeitdaten, DNS.',
+              ],
+            },
+            {
+              type: 'lab',
+              labId: 'network-stack',
+              initialTab: 'ipv6-tcp',
+              title: 'TCP 3-Wege-Handshake & FIN-Abbau im Labor durchspielen',
+              intro:
+                'Schalte Schritt für Schritt durch SYN, SYN-ACK, ACK, Datensegment und FIN-Abbau und beobachte, wie sich Seq, Ack und das Phantom Byte verändern.',
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'Layer 4 ist die erste Ende-zu-Ende-Schicht (nicht auf Zwischenroutern) und adressiert Prozesse über 16-Bit-Ports (0–65.535).',
+        'Well-known Ports: 1–1023 (z. B. 25 SMTP, 80 HTTP, 110 POP3). Socket = IP + Port; TCP-Verbindung = Socket-Paar.',
+        'TCP (Header >= 20 B) sichert Zuverlässigkeit und Reihenfolge über Sequence Numbers, Acknowledgement Numbers, Window Size und Slow Start.',
+        '3-Wege-Handshake: SYN (Seq=x) -> SYN-ACK (Seq=y, Ack=x+1) -> ACK (Seq=x+1, Ack=y+1); +1 durch das Phantom Byte bei SYN und FIN.',
+        'Beim Abbau führt ein einzelnes FIN zur halb geschlossenen Verbindung, bis auch die Gegenseite ihr FIN sendet.',
+        'UDP (Header fest 8 B) ist verbindungslos und unzuverlässig ohne Überlastkontrolle – ideal für VoIP, Videostreaming und Multicast.',
+      ],
+      relatedLessonIds: ['ch5-ipv6-multicast-ndp', 'ch5-layer3', 'ch5-osi-schichtenmodell'],
+      quiz: [
+        {
+          id: 'q-ch5-8-handshake',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-layer4-tcp-udp',
+          type: 'single-choice',
+          question:
+            'Ein Client startet einen TCP 3-Wege-Handshake mit `SYN=1, Seq=1000`. Der Server wählt `ISN=5000`. Welche Werte stehen im **2. Segment (Server → Client)**?',
+          options: [
+            'SYN=0, ACK=1, Seq=5000, Ack=1000',
+            'SYN=1, ACK=1, Seq=5000, Ack=1001',
+            'SYN=1, ACK=0, Seq=5001, Ack=1001',
+            'SYN=1, ACK=1, Seq=1001, Ack=5001',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Der Server sendet SYN=1 und ACK=1, seine eigene Startnummer Seq=5000 und bestätigt das Client-SYN (Phantom Byte +1) mit Ack=1001.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-8-phantom-byte',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-layer4-tcp-udp',
+          type: 'single-choice',
+          question:
+            'Warum wird die Acknowledgement Number nach einem `SYN`- oder `FIN`-Segment um `+1` erhöht, obwohl keine Nutzdaten enthalten sind?',
+          options: [
+            'Weil jedes TCP-Segment zwingend mindestens 1 Byte Padding benötigt.',
+            'Damit das SYN- bzw. FIN-Steuerbit selbst (als Phantom Byte) eindeutig quittiert und bei Verlust neu übertragen werden kann.',
+            'Um die IPv4-TTL auf Zwischenroutern auszugleichen.',
+            'Weil UDP-Ports immer ungerade Zahlen sind.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Das Phantom Byte gibt SYN und FIN eine eigene Position im Sequenznummernraum, sodass ihre Ankunft eindeutig per Ack bestätigt wird.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-8-end-to-end',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-layer4-tcp-udp',
+          type: 'single-choice',
+          question:
+            'Warum bezeichnet man Layer 4 (TCP/UDP) als erste **Ende-zu-Ende-Schicht**?',
+          options: [
+            'Weil Layer 4 nur in lokalen Ethernet-Switches läuft.',
+            'Weil TCP/UDP nur auf den kommunizierenden Endpunkten (Client/Server) arbeitet, während Zwischenrouter Pakete bis Layer 3 (IP) vermitteln.',
+            'Weil Layer 4 als einzige Schicht MAC-Adressen verwendet.',
+            'Weil Layer 4 direkt Lichtimpulse in Glasfaserkabel einspeist.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Router arbeiten bis Layer 3 (IP). Erst ab Layer 4 kommunizieren die Prozesse auf Sender- und Empfängergerät logisch direkt Ende-zu-Ende.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-8-udp-vs-tcp',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-layer4-tcp-udp',
+          type: 'single-choice',
+          question:
+            'Welche Aussage beschreibt **UDP** korrekt?',
+          options: [
+            'UDP hat einen mindestens 20 Byte großen Header und nutzt einen 3-Wege-Handshake.',
+            'UDP hat einen festen 8-Byte-Header, arbeitet verbindungslos ohne Fluss-/Überlastkontrolle und eignet sich für VoIP, Videostreaming und Multicast.',
+            'UDP garantiert die korrekte Reihenfolge aller Pakete durch Sequence Numbers.',
+            'UDP besitzt keine Portnummern und kann keine Prozesse unterscheiden.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'UDP ergänzt IP im Wesentlichen um 16-Bit-Quell-/Zielports, Länge und optionale Checksum (fest 8 Bytes) – schnell und ideal für latenzkritische Anwendungen.',
+          difficulty: 'basis',
         },
       ],
     },
