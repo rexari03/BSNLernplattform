@@ -53,7 +53,8 @@ export const ch4Dateisysteme: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Aufbau einer Magnetfestplatte: Spur, Zylinder und Sektor',
+                            diagramId: 'ch4-1-mechanik',
+title: 'Aufbau einer Magnetfestplatte: Spur, Zylinder und Sektor',
               ascii: `        Zylinder c (übereinanderliegende Spuren)
                  │
            .─────┴─────.
@@ -277,7 +278,8 @@ LBA nach CHS:
             },
             {
               type: 'diagram',
-              title: 'Unterschied auf Inode-Ebene: Hard Link vs. Soft Link',
+                            diagramId: 'ch4-2-links',
+title: 'Unterschied auf Inode-Ebene: Hard Link vs. Soft Link',
               ascii: `                     ┌───────────────────────┐
 beispiel.txt ───────▶│  Inode 31254650       │───▶ Datenblöcke
                      │  Link-Count: 2        │
@@ -569,7 +571,8 @@ chgrp neugruppe datei.txt`,
             },
             {
               type: 'diagram',
-              title: 'Cluster-Verkettung über die globale FAT',
+                            diagramId: 'ch4-4-fat',
+title: 'Cluster-Verkettung über die globale FAT',
               ascii: `Verzeichniseintrag:  [ file.txt | Start-Cluster: 2 ]
 
 Globale FAT-Tabelle:
@@ -604,7 +607,8 @@ Globale FAT-Tabelle:
             },
             {
               type: 'diagram',
-              title: 'Aufbau eines Inodes mit direkten und indirekten Blockzeigern',
+                            diagramId: 'ch4-4-inode',
+title: 'Aufbau eines Inodes mit direkten und indirekten Blockzeigern',
               ascii: `Inode
 ┌──────────────────────┐
 │ Metadaten (Typ, rwx, │
@@ -766,7 +770,8 @@ Globale FAT-Tabelle:
           blocks: [
             {
               type: 'diagram',
-              title: 'Blockverteilung bei RAID 0, RAID 1 und RAID 5',
+                            diagramId: 'ch4-5-level',
+title: 'Blockverteilung bei RAID 0, RAID 1 und RAID 5',
               ascii: `RAID 0 (Striping)        RAID 1 (Mirroring)        RAID 5 (Distributed Parity)
 Disk 0     Disk 1        Disk 0     Disk 1         Disk 0   Disk 1   Disk 2
 ┌─────┐    ┌─────┐       ┌─────┐    ┌─────┐        ┌─────┐  ┌─────┐  ┌─────┐
@@ -924,7 +929,8 @@ Disk 0     Disk 1        Disk 0     Disk 1         Disk 0   Disk 1   Disk 2
             },
             {
               type: 'diagram',
-              title: 'Schichtenmodell von LVM: PV → VG → LV → Dateisystem',
+                            diagramId: 'ch4-6-lvm',
+title: 'Schichtenmodell von LVM: PV → VG → LV → Dateisystem',
               ascii: `[ Partition /dev/sda1 ] ──▶ Physical Volume (PV) ─┐
                                                   ├──▶ Volume Group (VG) ──▶ Logical Volume (LV) ──▶ Dateisystem
 [ Partition /dev/sdb1 ] ──▶ Physical Volume (PV) ─┘`,

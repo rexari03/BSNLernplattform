@@ -85,7 +85,8 @@ export const ch2Prozesse: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Zeitverlauf: Sequentiell vs. Multiprogramming vs. Timesharing',
+                            diagramId: 'ch2-1-timesharing-multics',
+title: 'Zeitverlauf: Sequentiell vs. Multiprogramming vs. Timesharing',
               ascii: `Sequentiell:     [ P1 rechnet ][ P1 wartet E/A ][ P1 rechnet ][ P2 rechnet ]
                                 ^ CPU steht still!
 
@@ -242,7 +243,8 @@ Timesharing:     [ P1 ][ P2 ][ P3 ][ P1 ][ P2 ][ P3 ]  (feste Zeitscheiben per T
             },
             {
               type: 'diagram',
-              title: 'Zustandsübergangsdiagramm der 5 Prozesszustände',
+                            diagramId: 'ch2-2-zustaende',
+title: 'Zustandsübergangsdiagramm der 5 Prozesszustände',
               ascii: `[Neu] --(Prozess erzeugt)--> [Bereit] <---(Ereignis fertig)--- [Blockiert]
                               |   ^                               ^
                 (CPU zugeteilt)|   |(Zeitscheibe / entzogen)       |
@@ -492,7 +494,8 @@ Warum wählt man die Zeitscheibe nicht einfach extrem groß (z. B. 500 ms)?
             },
             {
               type: 'diagram',
-              title: 'Der UNIX-Prozessbaum ab PID 1',
+                            diagramId: 'ch2-3-fork',
+title: 'Der UNIX-Prozessbaum ab PID 1',
               ascii: `init / systemd (PID 1)   <-- einziger Prozess ohne fork()
   |-- sshd / login
   |     +-- bash (Eltern-Prozess, z.B. PID 1042)

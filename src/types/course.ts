@@ -35,6 +35,7 @@ export type ContentBlock =
     }
   | {
       type: 'diagram';
+      diagramId?: string;
       title?: string;
       ascii: string;
       caption?: string;
