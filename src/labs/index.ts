@@ -57,9 +57,9 @@ export const LAB_METADATA: LabMeta[] = [
     id: 'network-stack',
     chapterNumber: 5,
     chapterId: 'ch5-netze',
-    title: 'OSI-Stack-, IPv4/IPv6- & TCP-Labor',
-    subtitle: 'Kapselungs-Tracer (L7→L1), Latenz/Codierung, IPv4/ARP, IPv6/EUI-64/NDP & TCP 3-Wege-Handshake',
-    topics: ['OSI vs. TCP/IP', 'IPv4/CIDR & ARP', 'IPv6/EUI-64 & TCP'],
+    title: 'OSI-Stack-, DNS/DHCP- & Firewall-Labor',
+    subtitle: 'Kapselungs-Tracer, Latenz/Codierung, IPv4/ARP, IPv6/TCP, DNS- & DHCP-Abläufe sowie Stateful Firewalls & iptables',
+    topics: ['OSI, IPv4/IPv6 & TCP', 'DNS & DHCP (v4/v6)', 'Stateful Firewall & iptables'],
     defaultTab: 'osi',
   },
 ];

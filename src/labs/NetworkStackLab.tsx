@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -14,12 +15,16 @@ import {
   Radio,
   RotateCcw,
   Router,
+  Search,
   Server,
+  ShieldAlert,
   ShieldCheck,
+  Terminal,
+  XCircle,
 } from 'lucide-react';
 import type { LabProps } from '../types/course';
 
-type NetworkTab = 'osi' | 'metrics' | 'ipv4-arp' | 'ipv6-tcp';
+type NetworkTab = 'osi' | 'metrics' | 'ipv4-arp' | 'ipv6-tcp' | 'dns-dhcp' | 'firewall';
 type DeviceType = 'hub' | 'switch' | 'router';
 type EncodingType = 'nrz' | 'manchester' | '8b10b' | '64b66b';
 
@@ -273,9 +278,481 @@ function shortenIpv6(raw: string): { valid: boolean; step1: string; shortened: s
   return { valid: true, step1, shortened };
 }
 
+type DnsRecordType = 'A' | 'AAAA' | 'NS' | 'MX' | 'CNAME';
+type DhcpMode = 'ipv4-dora' | 'ipv6-stateful' | 'ipv6-stateless';
+type FirewallPolicy = 'pessimistic' | 'optimistic';
+
+interface DnsTraceStep {
+  badge: string;
+  mode: 'Rekursiv' | 'Iterativ' | 'Verbindung';
+  from: string;
+  to: string;
+  message: string;
+  detail: string;
+}
+
+const DNS_TRACE_STEPS: DnsTraceStep[] = [
+  {
+    badge: '[1] Client → Lokaler NS',
+    mode: 'Rekursiv',
+    from: 'Client (Resolver)',
+    to: 'Lokaler Name-Server (Port 53/UDP)',
+    message: 'Query: www.uni-kl.de? (Type A, Class IN)',
+    detail:
+      'Der Stub-Resolver prüft zuerst seinen lokalen Cache und /etc/hosts. Bei einem Miss sendet er eine rekursive Anfrage per UDP (Quell-Port > 1024 → Ziel-Port 53) an den konfigurierten Name-Server.',
+  },
+  {
+    badge: '[2–3] Lokaler NS ↔ Root-Server',
+    mode: 'Iterativ',
+    from: 'Lokaler Name-Server',
+    to: 'DNS Root-Server (.)',
+    message: 'Query: www.uni-kl.de? → Verweis: IP-Adressen der „.de.“-Name-Server',
+    detail:
+      'Der Root-Server arbeitet iterativ, um wenig Last zu haben: Er löst den Namen nicht selbst komplett auf, sondern verweist auf die zuständigen TLD-Name-Server für „.de.“.',
+  },
+  {
+    badge: '[4–5] Lokaler NS ↔ „.de.“-NS',
+    mode: 'Iterativ',
+    from: 'Lokaler Name-Server',
+    to: 'Name-Server „.de.“',
+    message: 'Query: www.uni-kl.de? → Verweis: IP-Adressen der „uni-kl.de.“-Name-Server',
+    detail:
+      'Der „.de.“-TLD-Server kennt die delegierten Name-Server für die Second-Level-Domain „uni-kl.de.“ und gibt deren IP-Adressen als iterativen Verweis zurück.',
+  },
+  {
+    badge: '[6–7] Lokaler NS ↔ „uni-kl.de.“-NS',
+    mode: 'Iterativ',
+    from: 'Lokaler Name-Server',
+    to: 'Autoritativer Name-Server „uni-kl.de.“',
+    message: 'Response: www.uni-kl.de ist 131.246.120.130 (CNAME → A)',
+    detail:
+      'Der autoritative Name-Server der Zone „uni-kl.de.“ besitzt die Zonendatei und liefert die verbindliche Antwort (hier inkl. CNAME auf wta-web.rhrk.uni-kl.de → 131.246.120.130).',
+  },
+  {
+    badge: '[8–9] Lokaler NS → Client → Ziel',
+    mode: 'Verbindung',
+    from: 'Lokaler Name-Server / Client',
+    to: 'Client → Server 131.246.120.130',
+    message: 'Response an Client + Caching · danach Verbindungsaufbau zu 131.246.120.130',
+    detail:
+      'Der lokale Name-Server legt das Ergebnis im Cache ab und liefert dem Client die fertige Antwort (aus Client-Sicht transparent). Danach verbindet sich z. B. der Browser direkt mit 131.246.120.130.',
+  },
+];
+
+const DNS_RECORD_EXAMPLES: Record<
+  DnsRecordType,
+  {
+    label: string;
+    domain: string;
+    purpose: string;
+    nonAuthCmd: string;
+    nonAuthOut: string;
+    authCmd: string;
+    authOut: string;
+  }
+> = {
+  A: {
+    label: 'A (IPv4-Adresse)',
+    domain: 'hekate.inform.hs-hannover.de',
+    purpose: 'Bildet einen FQDN auf eine 32-Bit-IPv4-Adresse ab (Standard bei nslookup).',
+    nonAuthCmd: 'nslookup -query=A hekate.inform.hs-hannover.de',
+    nonAuthOut: `Server:   192.168.2.100
+Address:  192.168.2.100#53
+
+Non-authoritative answer:
+Name:     hekate.inform.hs-hannover.de
+Address:  141.71.30.217`,
+    authCmd: 'nslookup -query=A hekate.inform.hs-hannover.de dns-1.dfn.de',
+    authOut: `Server:   dns-1.dfn.de
+Address:  193.174.75.50#53
+
+Name:     hekate.inform.hs-hannover.de
+Address:  141.71.30.217`,
+  },
+  AAAA: {
+    label: 'AAAA (IPv6-Adresse)',
+    domain: 'hekate.inform.hs-hannover.de',
+    purpose: 'Identisch zu Record Type A, liefert aber die 128-Bit-IPv6-Adresse des Hosts.',
+    nonAuthCmd: 'nslookup -query=AAAA hekate.inform.hs-hannover.de',
+    nonAuthOut: `Server:   192.168.2.100
+Address:  192.168.2.100#53
+
+Non-authoritative answer:
+hekate.inform.hs-hannover.de  has AAAA address 2001:638:614:1720::1c3`,
+    authCmd: 'nslookup -query=AAAA hekate.inform.hs-hannover.de dns-1.dfn.de',
+    authOut: `Server:   dns-1.dfn.de
+Address:  193.174.75.50#53
+
+hekate.inform.hs-hannover.de  has AAAA address 2001:638:614:1720::1c3`,
+  },
+  NS: {
+    label: 'NS (Name Server)',
+    domain: 'hs-hannover.de',
+    purpose: 'Liefert die zuständigen Name-Server einer Zone (mehrere Server als Ausfallschutz).',
+    nonAuthCmd: 'nslookup -query=NS hs-hannover.de',
+    nonAuthOut: `Server:   192.168.2.100
+Address:  192.168.2.100#53
+
+Non-authoritative answer:
+hs-hannover.de  nameserver = dns-1.dfn.de.
+hs-hannover.de  nameserver = deneb.dfn.de.
+hs-hannover.de  nameserver = dns1.hs-hannover.de.
+hs-hannover.de  nameserver = dns-2.dfn.de.`,
+    authCmd: 'nslookup -query=NS hs-hannover.de dns-1.dfn.de',
+    authOut: `Server:   dns-1.dfn.de
+Address:  193.174.75.50#53
+
+hs-hannover.de  nameserver = dns-1.dfn.de.
+hs-hannover.de  nameserver = deneb.dfn.de.
+hs-hannover.de  nameserver = dns1.hs-hannover.de.
+hs-hannover.de  nameserver = dns-2.dfn.de.`,
+  },
+  MX: {
+    label: 'MX (Mail Exchanger)',
+    domain: 'hs-hannover.de',
+    purpose: 'Liefert die zuständigen Mail-Server einer Domain inkl. Prioritätszahl (kleinere Zahl = höhere Priorität).',
+    nonAuthCmd: 'nslookup -query=MX hs-hannover.de',
+    nonAuthOut: `Server:   192.168.2.100
+Address:  192.168.2.100#53
+
+Non-authoritative answer:
+hs-hannover.de  mail exchanger = 10 mail-in-02.hs-hannover.de.
+hs-hannover.de  mail exchanger = 10 mail-in-00.hs-hannover.de.
+hs-hannover.de  mail exchanger = 10 mail-in-01.hs-hannover.de.`,
+    authCmd: 'nslookup -query=MX hs-hannover.de dns-1.dfn.de',
+    authOut: `Server:   dns-1.dfn.de
+Address:  193.174.75.50#53
+
+hs-hannover.de  mail exchanger = 10 mail-in-02.hs-hannover.de.
+hs-hannover.de  mail exchanger = 10 mail-in-00.hs-hannover.de.
+hs-hannover.de  mail exchanger = 10 mail-in-01.hs-hannover.de.`,
+  },
+  CNAME: {
+    label: 'CNAME (Alias / Canonical Name)',
+    domain: 'www.yahoo.de',
+    purpose: 'Verweist einen Alias-Namen auf einen anderen kanonischen Namen — ermöglicht mehrere IPs pro Dienst (Load Balancing).',
+    nonAuthCmd: 'nslookup -query=CNAME www.yahoo.de',
+    nonAuthOut: `www.yahoo.de           IN CNAME  rc.yahoo.com.
+rc.yahoo.com           IN CNAME  src.g03.yahoodns.net.
+src.g03.yahoodns.net.  300 IN A  188.125.73.108
+src.g03.yahoodns.net.  300 IN A  77.238.184.150`,
+    authCmd: 'dig +norecurse www.yahoo.de CNAME',
+    authOut: `;; ANSWER SECTION:
+www.yahoo.de.          300 IN CNAME rc.yahoo.com.
+rc.yahoo.com.          300 IN CNAME src.g03.yahoodns.net.
+src.g03.yahoodns.net.  300 IN A     188.125.73.108
+src.g03.yahoodns.net.  300 IN A     77.238.184.150`,
+  },
+};
+
+interface DhcpStepSpec {
+  title: string;
+  dir: 'c2s' | 's2c';
+  state: string;
+  l2Addr: string;
+  l3Addr: string;
+  ports: string;
+  note: string;
+}
+
+const DHCP_FLOWS: Record<DhcpMode, DhcpStepSpec[]> = {
+  'ipv4-dora': [
+    {
+      title: '1. DHCP DISCOVER (Client → alle Server)',
+      dir: 'c2s',
+      state: 'Init → Selecting',
+      l2Addr: 'Dst-MAC: FF-FF-FF-FF-FF-FF (Broadcast)',
+      l3Addr: 'Src: 0.0.0.0 → Dst: 255.255.255.255',
+      ports: 'UDP 68 (bootpc) → 67 (bootps)',
+      note: 'Der Client hat noch keine IP-Konfiguration und sucht per Broadcast nach verfügbaren DHCP-Servern im lokalen Netz (RFC 2131: IP-Stack muss Pakete an eigene MAC vor IP-Konfig akzeptieren).',
+    },
+    {
+      title: '2. DHCP OFFER (Server → Client)',
+      dir: 's2c',
+      state: 'Selecting',
+      l2Addr: 'Dst-MAC: 14:da:e9:b8:58:63 (Client-MAC)',
+      l3Addr: 'Src: 141.71.30.16 → Angebot: 141.71.30.84',
+      ports: 'UDP 67 (bootps) → 68 (bootpc)',
+      note: 'Der DHCP-Server bietet eine freie IP-Adresse (Your IP: 141.71.30.84), Lease-Time (z. B. 28800 s = 8 h), Subnetzmaske, Router und DNS-Server an.',
+    },
+    {
+      title: '3. DHCP REQUEST (Client → alle Server)',
+      dir: 'c2s',
+      state: 'Requesting',
+      l2Addr: 'Dst-MAC: FF-FF-FF-FF-FF-FF (Broadcast)',
+      l3Addr: 'Src: 0.0.0.0 → Dst: 255.255.255.255',
+      ports: 'UDP 68 (bootpc) → 67 (bootps)',
+      note: 'Broadcast an ALLE Server mit Server Identifier (141.71.30.16): Akzeptiert das gewählte Angebot und weist gleichzeitig Angebote anderer DHCP-Server ab.',
+    },
+    {
+      title: '4. DHCP ACK (Server → Client)',
+      dir: 's2c',
+      state: 'Bound',
+      l2Addr: 'Dst-MAC: 14:da:e9:b8:58:63 (Client-MAC)',
+      l3Addr: 'Zuweisung: 141.71.30.84/23 · GW: 141.71.31.254',
+      ports: 'UDP 67 (bootps) → 68 (bootpc)',
+      note: 'Verbindliche Bestätigung (bei Konflikt käme DHCP NAK vom Server oder DHCP DECLINE vom Client). Die Adresse wird in /var/lib/dhcp/dhcpd.leases als „binding state active“ gespeichert.',
+    },
+    {
+      title: '5. DHCP RELEASE (Client → Server, beim Herunterfahren)',
+      dir: 'c2s',
+      state: 'Init (freigegeben)',
+      l2Addr: 'Dst-MAC: 00:50:56:81:62:63 (Server-MAC)',
+      l3Addr: 'Src: 141.71.30.84 → Dst: 141.71.30.16 (Unicast)',
+      ports: 'UDP 68 (bootpc) → 67 (bootps)',
+      note: 'Client teilt dem Server per Unicast mit, dass er die IP-Konfiguration nicht mehr benötigt. Der Server verwirft die Reservierung sofort.',
+    },
+  ],
+  'ipv6-stateful': [
+    {
+      title: '1. SOLICIT (Client → alle DHCPv6-Server)',
+      dir: 'c2s',
+      state: 'Soliciting',
+      l2Addr: 'Multicast-MAC (33:33:...)',
+      l3Addr: 'Dst: FF02::1:2 (All DHCPv6 Servers & Relay Agents)',
+      ports: 'DHCPv6 über Multicast (kein Broadcast in IPv6)',
+      note: 'DHCPv6 ist eine komplette Neuentwicklung ohne Kompatibilität zu DHCPv4. Broadcasts werden durch Link-Local-Multicast an FF02::1:2 ersetzt.',
+    },
+    {
+      title: '2. ADVERTISE (DHCPv6-Server → Client)',
+      dir: 's2c',
+      state: 'Selecting',
+      l2Addr: 'Unicast an Client-MAC',
+      l3Addr: 'Link-Local Unicast (FE80::...)',
+      ports: 'DHCPv6 Server → Client',
+      note: 'Jeder DHCPv6-Server, der die Anforderungen (z. B. IPv6-Adresse + DNS) erfüllen kann, bietet seinen Dienst per Advertise Message an.',
+    },
+    {
+      title: '3. REQUEST (Client → ausgewählter DHCPv6-Server)',
+      dir: 'c2s',
+      state: 'Requesting',
+      l2Addr: 'Multicast / Unicast',
+      l3Addr: 'Gerichtet an ausgewählten DHCPv6-Server',
+      ports: 'DHCPv6 Client → Server',
+      note: 'Der Client wählt einen Server aus und fordert die angebotene IPv6-Adresse sowie weitere Konfigurationsparameter an.',
+    },
+    {
+      title: '4. REPLY (DHCPv6-Server → Client)',
+      dir: 's2c',
+      state: 'Bound',
+      l2Addr: 'Unicast an Client-MAC',
+      l3Addr: 'Bestätigte IPv6-Adresse + Optionen',
+      ports: 'DHCPv6 Server → Client',
+      note: 'Der DHCPv6-Server bestätigt die Zuweisung. Hinweis: Für reine Zusatzinfos (ohne IP-Bezug) gibt es den Two Message Exchange an FF02::1:3 → Reply.',
+    },
+  ],
+  'ipv6-stateless': [
+    {
+      title: '1. RS — Router Solicitation (Client → Router)',
+      dir: 'c2s',
+      state: 'Prefix Discovery',
+      l2Addr: 'Multicast (All Routers)',
+      l3Addr: 'ICMPv6 RS → FF02::2',
+      ports: 'ICMPv6 (NDP)',
+      note: 'Der Client sucht nach Routern im lokalen Segment, um die gültigen Netzpräfixe und Default-Gateways zu erfahren.',
+    },
+    {
+      title: '2. RA — Router Advertisement (Router → Client)',
+      dir: 's2c',
+      state: 'Prefix empfangen',
+      l2Addr: 'Multicast / Unicast',
+      l3Addr: 'Präfix 2001:1234:A:B::/64 · A=1, O=1, M=0',
+      ports: 'ICMPv6 (NDP)',
+      note: 'Der Router sendet das Netzpräfix. A-Flag=1 erlaubt SLAAC, O-Flag=1 verweist für Zusatzinfos (DNS) auf Stateless DHCPv6, M-Flag=0 bedeutet kein Stateful DHCPv6.',
+    },
+    {
+      title: '3. SLAAC — Stateless Address Autoconfiguration',
+      dir: 'c2s',
+      state: 'Adresse generiert',
+      l2Addr: 'Lokale Berechnung aus MAC (EUI-64)',
+      l3Addr: 'GUA: 2001:1234:A:B:7207:12FF:FE34:5678',
+      ports: 'Lokal auf dem Host',
+      note: 'Der Host kombiniert jedes empfangene Netzpräfix mit seinem aus der MAC-Adresse erzeugten Interface Identifier (EUI-64).',
+    },
+    {
+      title: '4. DAD — Duplicate Address Detection',
+      dir: 'c2s',
+      state: 'Eindeutigkeit prüfen',
+      l2Addr: 'Solicited-Node Multicast',
+      l3Addr: '„Benutzt schon jemand diese Global Unicast Adresse?“',
+      ports: 'ICMPv6 Neighbor Solicitation',
+      note: 'Vor der produktiven Nutzung stellt DAD sicher, dass die selbst erzeugte IPv6-Adresse im lokalen Netz noch nicht vergeben ist.',
+    },
+    {
+      title: '5. Stateless DHCPv6 (INFORMATION-REQUEST / REPLY)',
+      dir: 's2c',
+      state: 'Vollständig konfiguriert',
+      l2Addr: 'Multicast FF02::1:3 / Unicast Reply',
+      l3Addr: 'DNS: 2001:CAFE::1 · Domain: xyz.com',
+      ports: 'DHCPv6 Two Message Exchange',
+      note: 'Es wird KEINE IP-Adresse angefragt! Der Client holt per Two Message Exchange nur noch allgemeine Netzinfos (DNS-Server, Domainname).',
+    },
+  ],
+};
+
+interface StatefulPacketCase {
+  id: string;
+  label: string;
+  src: string;
+  dst: string;
+  proto: 'TCP' | 'UDP';
+  allowed: boolean;
+  reason: string;
+}
+
+const STATEFUL_LECTURE_PACKETS: StatefulPacketCase[] = [
+  {
+    id: 'p1',
+    label: 'Paket 1: 9.8.7.6:19 → 1.2.3.4:4711 (TCP)',
+    src: '9.8.7.6:19',
+    dst: '1.2.3.4:4711',
+    proto: 'TCP',
+    allowed: false,
+    reason: 'Abgelehnt (DROP): Der Quell-Port 19 stimmt nicht mit dem gespeicherten outer port 22 (SSH) überein.',
+  },
+  {
+    id: 'p2',
+    label: 'Paket 2: 9.8.7.6:22 → 1.2.3.4:4711 (TCP)',
+    src: '9.8.7.6:22',
+    dst: '1.2.3.4:4711',
+    proto: 'TCP',
+    allowed: true,
+    reason: 'Durchgelassen (ALLOW): Exakter Treffer in der Verbindungstabelle (outer 9.8.7.6:22 ↔ inner 1.2.3.4:4711, TCP, established).',
+  },
+  {
+    id: 'p3',
+    label: 'Paket 3: 9.8.7.6:22 → 1.2.8.8:4711 (TCP)',
+    src: '9.8.7.6:22',
+    dst: '1.2.8.8:4711',
+    proto: 'TCP',
+    allowed: false,
+    reason: 'Abgelehnt (DROP): Die Ziel-IP 1.2.8.8 passt nicht zur eingetragenen inneren Adresse 1.2.3.4.',
+  },
+  {
+    id: 'p4',
+    label: 'Paket 4: 6.5.4.3:22 → 1.2.3.4:4711 (TCP)',
+    src: '6.5.4.3:22',
+    dst: '1.2.3.4:4711',
+    proto: 'TCP',
+    allowed: false,
+    reason: 'Abgelehnt (DROP): Die Absender-IP 6.5.4.3 passt nicht zur eingetragenen äußeren Adresse 9.8.7.6.',
+  },
+];
+
+interface StatelessRuleRow {
+  id: number;
+  iface: 'außen' | 'innen' | '*';
+  dir: 'eingehend' | 'ausgehend' | '*';
+  src: string;
+  dst: string;
+  proto: string;
+  action: 'erlauben' | 'ablehnen';
+  explain: string;
+}
+
+const STATELESS_RULE_LIST: StatelessRuleRow[] = [
+  {
+    id: 1,
+    iface: 'außen',
+    dir: 'eingehend',
+    src: 'internes Netz',
+    dst: '*',
+    proto: '*',
+    action: 'ablehnen',
+    explain: 'Anti-IP-Spoofing: Pakete von außen dürfen keine interne Absender-IP tragen!',
+  },
+  {
+    id: 2,
+    iface: 'innen',
+    dir: 'eingehend',
+    src: '! internes Netz',
+    dst: '*',
+    proto: '*',
+    action: 'ablehnen',
+    explain: 'Anti-Spoofing innen: Aus dem internen Netz kommende Pakete müssen eine interne Quell-IP haben.',
+  },
+  {
+    id: 3,
+    iface: 'innen',
+    dir: 'ausgehend',
+    src: '*',
+    dst: '*',
+    proto: '*',
+    action: 'erlauben',
+    explain: 'Weiterleitung von Paketen, die über die innere Schnittstelle das interne Netz erreichen.',
+  },
+  {
+    id: 4,
+    iface: 'außen',
+    dir: 'eingehend',
+    src: '*',
+    dst: '*',
+    proto: 'ICMP redirect',
+    action: 'ablehnen',
+    explain: 'Blockiert ICMP-Redirect-Nachrichten aus dem Internet (Schutz vor Routing-Manipulation).',
+  },
+];
+
+interface StatelessTestPacket {
+  id: string;
+  label: string;
+  iface: 'außen' | 'innen';
+  dir: 'eingehend' | 'ausgehend';
+  srcIsInternal: boolean;
+  proto: 'TCP' | 'ICMP redirect' | 'UDP';
+  matchedRuleId: number | null; // null = falls through to default policy
+}
+
+const STATELESS_TEST_PACKETS: StatelessTestPacket[] = [
+  {
+    id: 'spoof-ext',
+    label: 'IP-Spoofing: außen / eingehend / Src = internes Netz (TCP)',
+    iface: 'außen',
+    dir: 'eingehend',
+    srcIsInternal: true,
+    proto: 'TCP',
+    matchedRuleId: 1,
+  },
+  {
+    id: 'icmp-redir',
+    label: 'ICMP Redirect: außen / eingehend / Src = extern (ICMP redirect)',
+    iface: 'außen',
+    dir: 'eingehend',
+    srcIsInternal: false,
+    proto: 'ICMP redirect',
+    matchedRuleId: 4,
+  },
+  {
+    id: 'int-out',
+    label: 'Antwort ins LAN: innen / ausgehend / Src = extern (TCP)',
+    iface: 'innen',
+    dir: 'ausgehend',
+    srcIsInternal: false,
+    proto: 'TCP',
+    matchedRuleId: 3,
+  },
+  {
+    id: 'unknown-ext',
+    label: 'Unbekannter Dienst: außen / eingehend / Src = extern (TCP :8080)',
+    iface: 'außen',
+    dir: 'eingehend',
+    srcIsInternal: false,
+    proto: 'TCP',
+    matchedRuleId: null,
+  },
+];
+
 export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => {
   const validTab = (t?: string): NetworkTab => {
-    if (t === 'metrics' || t === 'ipv4-arp' || t === 'ipv6-tcp') return t;
+    if (
+      t === 'metrics' ||
+      t === 'ipv4-arp' ||
+      t === 'ipv6-tcp' ||
+      t === 'dns-dhcp' ||
+      t === 'firewall'
+    ) {
+      return t;
+    }
     return 'osi';
   };
 
@@ -597,6 +1074,93 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
 
   const currentTcp = tcpSteps[tcpStep];
 
+  // =========================================================
+  // Tab 5: DNS & DHCP Explorer
+  // =========================================================
+  const [dnsView, setDnsView] = useState<'trace' | 'records'>('trace');
+  const [dnsStepIdx, setDnsStepIdx] = useState<number>(0);
+  const [dnsRecordType, setDnsRecordType] = useState<DnsRecordType>('A');
+  const [dnsAuthoritative, setDnsAuthoritative] = useState<boolean>(false);
+
+  const [dhcpMode, setDhcpMode] = useState<DhcpMode>('ipv4-dora');
+  const [dhcpStepIdx, setDhcpStepIdx] = useState<number>(0);
+
+  const activeDhcpSteps = DHCP_FLOWS[dhcpMode];
+  const currentDhcpStep = activeDhcpSteps[Math.min(dhcpStepIdx, activeDhcpSteps.length - 1)];
+  const currentDnsStep = DNS_TRACE_STEPS[dnsStepIdx];
+  const currentDnsRecord = DNS_RECORD_EXAMPLES[dnsRecordType];
+
+  // =========================================================
+  // Tab 6: Firewalls, Stateful Filtering & iptables
+  // =========================================================
+  const [selectedStatefulId, setSelectedStatefulId] = useState<string>('p2');
+  const [includeUdpEntry, setIncludeUdpEntry] = useState<boolean>(false);
+  const [fwRightView, setFwRightView] = useState<'rules' | 'iptables'>('rules');
+  const [fwPolicy, setFwPolicy] = useState<FirewallPolicy>('pessimistic');
+  const [selectedStatelessId, setSelectedStatelessId] = useState<string>('spoof-ext');
+
+  const [iptChain, setIptChain] = useState<'FORWARD' | 'INPUT' | 'OUTPUT'>('FORWARD');
+  const [iptIface, setIptIface] = useState<'' | 'eth0' | 'eth1'>('');
+  const [iptProto, setIptProto] = useState<'tcp' | 'udp' | 'icmp'>('tcp');
+  const [iptSrc, setIptSrc] = useState<string>('10.0.0.1');
+  const [iptDst, setIptDst] = useState<string>('10.2.0.1');
+  const [iptDport, setIptDport] = useState<string>('22');
+  const [iptState, setIptState] = useState<'none' | 'NEW' | 'ESTABLISHED,RELATED'>('NEW');
+  const [iptTarget, setIptTarget] = useState<'ACCEPT' | 'DROP' | 'REJECT'>('ACCEPT');
+
+  const selectedStatefulPacket =
+    STATEFUL_LECTURE_PACKETS.find((p) => p.id === selectedStatefulId) ?? STATEFUL_LECTURE_PACKETS[0];
+
+  const selectedStatelessPacket =
+    STATELESS_TEST_PACKETS.find((p) => p.id === selectedStatelessId) ?? STATELESS_TEST_PACKETS[0];
+
+  const generatedIptablesCmd = useMemo(() => {
+    const parts = ['iptables', '-A', iptChain];
+    if (iptIface && iptChain !== 'OUTPUT') parts.push('-i', iptIface);
+    if (iptState !== 'ESTABLISHED,RELATED') {
+      parts.push('-p', iptProto);
+      if (iptSrc.trim()) parts.push('-s', iptSrc.trim());
+      if (iptDst.trim()) parts.push('-d', iptDst.trim());
+      if (iptDport.trim() && iptProto !== 'icmp') parts.push('--dport', iptDport.trim());
+    }
+    if (iptState !== 'none') {
+      parts.push('-m', 'state', '--state', iptState);
+    }
+    parts.push('-j', iptTarget);
+    return parts.join(' ');
+  }, [iptChain, iptIface, iptProto, iptSrc, iptDst, iptDport, iptState, iptTarget]);
+
+  const applyIptablesPreset = (preset: 'ssh' | 'established' | 'spoofing') => {
+    if (preset === 'ssh') {
+      setIptChain('FORWARD');
+      setIptIface('');
+      setIptProto('tcp');
+      setIptSrc('10.0.0.1');
+      setIptDst('10.2.0.1');
+      setIptDport('22');
+      setIptState('NEW');
+      setIptTarget('ACCEPT');
+    } else if (preset === 'established') {
+      setIptChain('FORWARD');
+      setIptIface('');
+      setIptProto('tcp');
+      setIptSrc('');
+      setIptDst('');
+      setIptDport('');
+      setIptState('ESTABLISHED,RELATED');
+      setIptTarget('ACCEPT');
+    } else {
+      setIptChain('FORWARD');
+      setIptIface('eth0');
+      setIptProto('tcp');
+      setIptSrc('141.71.30.0/23');
+      setIptDst('');
+      setIptDport('');
+      setIptState('none');
+      setIptTarget('DROP');
+    }
+  };
+
   const renderBinaryBitsSplit = (bin32: string, prefixLen: number) => {
     const octets = [0, 8, 16, 24].map((start) => bin32.slice(start, start + 8));
     let bitIndex = 0;
@@ -632,11 +1196,11 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
         <div className="lab-title-group">
           <div className="lab-title">
             <Network size={18} style={{ color: 'var(--accent)' }} />
-            Netzwerk-Stack-, IPv4/IPv6- &amp; TCP-Labor
+            Netzwerk-Stack-, DNS/DHCP- &amp; Firewall-Labor
           </div>
           {!compact && (
             <div className="lab-subtitle">
-              ISO/OSI-Kapselung, Bandbreite &amp; Latenz, IPv4/ARP sowie IPv6/EUI-64/NDP &amp; TCP 3-Wege-Handshake
+              ISO/OSI, Metriken, IPv4/ARP, IPv6/TCP, DNS- &amp; DHCP-Abläufe sowie Stateful Firewalls &amp; iptables
             </div>
           )}
         </div>
@@ -683,6 +1247,26 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
         >
           <ShieldCheck size={14} />
           4. IPv6/EUI-64 &amp; TCP
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'dns-dhcp'}
+          className={`lab-tab ${activeTab === 'dns-dhcp' ? 'active' : ''}`}
+          onClick={() => setActiveTab('dns-dhcp')}
+        >
+          <Search size={14} />
+          5. DNS &amp; DHCP
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'firewall'}
+          className={`lab-tab ${activeTab === 'firewall' ? 'active' : ''}`}
+          onClick={() => setActiveTab('firewall')}
+        >
+          <ShieldAlert size={14} />
+          6. Firewalls &amp; iptables
         </button>
       </div>
 
@@ -1716,6 +2300,830 @@ export const NetworkStackLab: React.FC<LabProps> = ({ initialTab, compact }) => 
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* =======================================================
+            TAB 5: DNS (REKURSIV/ITERATIV & RECORDS) & DHCP (v4/v6)
+           ======================================================= */}
+        {activeTab === 'dns-dhcp' && (
+          <div className="lab-grid-2">
+            {/* Left: DNS Resolution & Resource Record Explorer */}
+            <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  DNS-Auflösung &amp; Resource-Record-Explorer
+                </div>
+                <div className="lab-controls" style={{ margin: 0 }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${dnsView === 'trace' ? 'btn-primary' : ''}`}
+                    onClick={() => setDnsView('trace')}
+                  >
+                    Rekursiv vs. Iterativ
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${dnsView === 'records' ? 'btn-primary' : ''}`}
+                    onClick={() => setDnsView('records')}
+                  >
+                    Record Types (nslookup)
+                  </button>
+                </div>
+              </div>
+
+              {dnsView === 'trace' ? (
+                <>
+                  <div className="lab-controls">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={dnsStepIdx === 0}
+                      onClick={() => setDnsStepIdx((s) => Math.max(0, s - 1))}
+                    >
+                      <ChevronLeft size={14} />
+                      Zurück
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={dnsStepIdx === DNS_TRACE_STEPS.length - 1}
+                      onClick={() => setDnsStepIdx((s) => Math.min(DNS_TRACE_STEPS.length - 1, s + 1))}
+                    >
+                      Nächster Schritt
+                      <ChevronRight size={14} />
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => setDnsStepIdx(0)}>
+                      <RotateCcw size={13} />
+                      Reset
+                    </button>
+                    <span className="badge badge-accent" style={{ marginLeft: 'auto' }}>
+                      Modus: {currentDnsStep.mode}
+                    </span>
+                  </div>
+
+                  <div
+                    key={dnsStepIdx}
+                    className="reveal-soft"
+                    style={{
+                      padding: '0.8rem',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--code-bg)',
+                      border: '1.5px solid var(--code-border)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span style={{ color: 'var(--syn-type)', fontWeight: 700 }}>{currentDnsStep.from}</span>
+                      <ArrowRight size={14} style={{ color: 'var(--syn-keyword)' }} />
+                      <span style={{ color: 'var(--syn-string)', fontWeight: 700 }}>{currentDnsStep.to}</span>
+                    </div>
+                    <div style={{ color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
+                      {currentDnsStep.message}
+                    </div>
+                  </div>
+
+                  <div className="lab-status-banner info" style={{ fontSize: '0.79rem' }}>
+                    <strong>{currentDnsStep.badge}:</strong> {currentDnsStep.detail}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                    {DNS_TRACE_STEPS.map((step, idx) => (
+                      <button
+                        key={step.badge}
+                        type="button"
+                        onClick={() => setDnsStepIdx(idx)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.38rem 0.6rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1.5px solid ${idx === dnsStepIdx ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                          background: idx === dnsStepIdx ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.77rem',
+                          fontWeight: idx === dnsStepIdx ? 700 : 500,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        <span>{step.badge}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          {step.mode}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="lab-controls">
+                    {(['A', 'AAAA', 'NS', 'MX', 'CNAME'] as DnsRecordType[]).map((rt) => (
+                      <button
+                        key={rt}
+                        type="button"
+                        className={`btn btn-sm ${dnsRecordType === rt ? 'btn-primary' : ''}`}
+                        onClick={() => setDnsRecordType(rt)}
+                      >
+                        {rt}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="lab-controls">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${!dnsAuthoritative ? 'btn-primary' : ''}`}
+                      onClick={() => setDnsAuthoritative(false)}
+                    >
+                      Lokaler NS (Cache · Non-Authoritative)
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${dnsAuthoritative ? 'btn-primary' : ''}`}
+                      onClick={() => setDnsAuthoritative(true)}
+                    >
+                      Zuständiger NS (Zonendatei · Authoritative)
+                    </button>
+                  </div>
+
+                  <div
+                    key={`${dnsRecordType}-${dnsAuthoritative}`}
+                    className="reveal-soft"
+                    style={{
+                      padding: '0.8rem',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--code-bg)',
+                      border: '1.5px solid var(--code-border)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.76rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <div style={{ color: 'var(--syn-keyword)', fontWeight: 700 }}>
+                      $ {dnsAuthoritative ? currentDnsRecord.authCmd : currentDnsRecord.nonAuthCmd}
+                    </div>
+                    <pre
+                      style={{
+                        margin: 0,
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {dnsAuthoritative ? currentDnsRecord.authOut : currentDnsRecord.nonAuthOut}
+                    </pre>
+                  </div>
+
+                  <div className="lab-status-banner info" style={{ fontSize: '0.79rem' }}>
+                    <strong>{currentDnsRecord.label}:</strong> {currentDnsRecord.purpose}{' '}
+                    {dnsAuthoritative
+                      ? 'Da direkt der autoritative Name-Server der Zone gefragt wurde, stammt die Antwort direkt aus der Zonendatei (ohne „Non-authoritative“-Hinweis).'
+                      : 'Die Antwort trägt den Hinweis „Non-authoritative answer“, da sie vom konfigurierten lokalen Resolver bzw. aus dessen Cache stammt.'}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Right: DHCP (IPv4 DORA) & IPv6 (DHCPv6 / SLAAC) Stepper */}
+            <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  DHCP (IPv4 DORA) &amp; IPv6-Autokonfiguration
+                </div>
+                <span className="badge badge-accent">Status: {currentDhcpStep.state}</span>
+              </div>
+
+              <div className="lab-controls">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${dhcpMode === 'ipv4-dora' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setDhcpMode('ipv4-dora');
+                    setDhcpStepIdx(0);
+                  }}
+                >
+                  IPv4 (DORA)
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${dhcpMode === 'ipv6-stateful' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setDhcpMode('ipv6-stateful');
+                    setDhcpStepIdx(0);
+                  }}
+                >
+                  IPv6 Stateful (DHCPv6)
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${dhcpMode === 'ipv6-stateless' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setDhcpMode('ipv6-stateless');
+                    setDhcpStepIdx(0);
+                  }}
+                >
+                  IPv6 Stateless (SLAAC + DAD)
+                </button>
+              </div>
+
+              <div className="lab-controls">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={dhcpStepIdx === 0}
+                  onClick={() => setDhcpStepIdx((s) => Math.max(0, s - 1))}
+                >
+                  <ChevronLeft size={14} />
+                  Zurück
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={dhcpStepIdx === activeDhcpSteps.length - 1}
+                  onClick={() => setDhcpStepIdx((s) => Math.min(activeDhcpSteps.length - 1, s + 1))}
+                >
+                  Nächster Schritt
+                  <ChevronRight size={14} />
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setDhcpStepIdx(0)}>
+                  <RotateCcw size={13} />
+                  Reset
+                </button>
+              </div>
+
+              <div
+                key={`${dhcpMode}-${dhcpStepIdx}`}
+                className="reveal-soft"
+                style={{
+                  padding: '0.8rem',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--code-bg)',
+                  border: '1.5px solid var(--code-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.76rem',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--syn-type)' }}>Client (Host)</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--syn-keyword)' }}>
+                    {currentDhcpStep.dir === 'c2s' ? (
+                      <>
+                        <span>sendet</span>
+                        <ArrowRight size={14} />
+                      </>
+                    ) : (
+                      <>
+                        <ArrowLeft size={14} />
+                        <span>antwortet</span>
+                      </>
+                    )}
+                  </span>
+                  <span style={{ color: 'var(--syn-string)' }}>
+                    {dhcpMode === 'ipv6-stateless' ? 'Router / DHCPv6' : 'DHCP-Server'}
+                  </span>
+                </div>
+                <div style={{ color: 'var(--text-primary)' }}>
+                  <strong>L2:</strong> {currentDhcpStep.l2Addr}
+                </div>
+                <div style={{ color: 'var(--syn-number)' }}>
+                  <strong>L3:</strong> {currentDhcpStep.l3Addr}
+                </div>
+                <div style={{ color: 'var(--code-muted)' }}>
+                  <strong>L4:</strong> {currentDhcpStep.ports}
+                </div>
+              </div>
+
+              <div className="lab-status-banner info" style={{ fontSize: '0.79rem' }}>
+                <strong>{currentDhcpStep.title}:</strong> {currentDhcpStep.note}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                {activeDhcpSteps.map((step, idx) => (
+                  <button
+                    key={step.title}
+                    type="button"
+                    onClick={() => setDhcpStepIdx(idx)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '0.38rem 0.6rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1.5px solid ${idx === dhcpStepIdx ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                      background: idx === dhcpStepIdx ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.77rem',
+                      fontWeight: idx === dhcpStepIdx ? 700 : 500,
+                    }}
+                  >
+                    {step.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =======================================================
+            TAB 6: FIREWALLS, STATEFUL FILTERING & IPTABLES
+           ======================================================= */}
+        {activeTab === 'firewall' && (
+          <div className="lab-grid-2">
+            {/* Left: Stateful Connection Table Simulator (Slide 12-17) */}
+            <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  Stateful Packet Filter &amp; Verbindungstabelle (Folie 12-17)
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setIncludeUdpEntry((v) => !v)}
+                >
+                  {includeUdpEntry ? 'UDP-DNS-Eintrag ausblenden' : '+ UDP-DNS-Eintrag (Timeout)'}
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem', fontFamily: 'var(--font-mono)' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1.5px solid var(--border-strong)', textAlign: 'left' }}>
+                      <th style={{ padding: '0.35rem 0.4rem' }}>inner address</th>
+                      <th style={{ padding: '0.35rem 0.4rem' }}>outer address</th>
+                      <th style={{ padding: '0.35rem 0.4rem' }}>protocol</th>
+                      <th style={{ padding: '0.35rem 0.4rem' }}>state</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      style={{
+                        borderBottom: '1px solid var(--border-subtle)',
+                        background: selectedStatefulPacket.allowed ? 'var(--success-soft)' : 'var(--bg-subtle)',
+                      }}
+                    >
+                      <td style={{ padding: '0.4rem' }}>1.2.3.4:4711</td>
+                      <td style={{ padding: '0.4rem' }}>9.8.7.6:22</td>
+                      <td style={{ padding: '0.4rem' }}>TCP</td>
+                      <td style={{ padding: '0.4rem', fontWeight: 700 }}>established</td>
+                    </tr>
+                    {includeUdpEntry && (
+                      <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                        <td style={{ padding: '0.4rem' }}>1.2.3.4:52010</td>
+                        <td style={{ padding: '0.4rem' }}>141.71.30.1:53</td>
+                        <td style={{ padding: '0.4rem' }}>UDP</td>
+                        <td style={{ padding: '0.4rem', color: 'var(--text-secondary)' }}>timeout (30s)</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                Eingehende Pakete von außen prüfen (anklicken):
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {STATEFUL_LECTURE_PACKETS.map((pkt) => {
+                  const isSel = pkt.id === selectedStatefulPacket.id;
+                  return (
+                    <button
+                      key={pkt.id}
+                      type="button"
+                      onClick={() => setSelectedStatefulId(pkt.id)}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        textAlign: 'left',
+                        padding: '0.45rem 0.65rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: `1.5px solid ${isSel ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                        background: isSel ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.77rem',
+                        fontFamily: 'var(--font-mono)',
+                      }}
+                    >
+                      <span>{pkt.label}</span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontWeight: 700,
+                          color: pkt.allowed ? 'var(--syn-string)' : 'var(--danger, #e11d48)',
+                        }}
+                      >
+                        {pkt.allowed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                        {pkt.allowed ? 'ALLOW' : 'DROP'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                key={selectedStatefulPacket.id}
+                className={`lab-status-banner reveal-soft ${selectedStatefulPacket.allowed ? 'success' : 'danger'}`}
+                style={{ fontSize: '0.79rem' }}
+              >
+                <strong>Entscheidung für {selectedStatefulPacket.src} → {selectedStatefulPacket.dst}:</strong>{' '}
+                {selectedStatefulPacket.reason}
+              </div>
+            </div>
+
+            {/* Right: Stateless Rule List (First-Match) & iptables Builder */}
+            <div className="lab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                  Regelliste (First-Match) &amp; iptables-Generator
+                </div>
+                <div className="lab-controls" style={{ margin: 0 }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${fwRightView === 'rules' ? 'btn-primary' : ''}`}
+                    onClick={() => setFwRightView('rules')}
+                  >
+                    Regelliste &amp; Strategie
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${fwRightView === 'iptables' ? 'btn-primary' : ''}`}
+                    onClick={() => setFwRightView('iptables')}
+                  >
+                    <Terminal size={13} />
+                    iptables-Builder
+                  </button>
+                </div>
+              </div>
+
+              {fwRightView === 'rules' ? (
+                <>
+                  <div className="lab-controls">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${fwPolicy === 'pessimistic' ? 'btn-primary' : ''}`}
+                      onClick={() => setFwPolicy('pessimistic')}
+                    >
+                      Pessimistisch (Praxis: Default DROP)
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${fwPolicy === 'optimistic' ? 'btn-primary' : ''}`}
+                      onClick={() => setFwPolicy('optimistic')}
+                    >
+                      Optimistisch (Unsicher: Default ALLOW)
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                    {STATELESS_TEST_PACKETS.map((tp) => (
+                      <button
+                        key={tp.id}
+                        type="button"
+                        onClick={() => setSelectedStatelessId(tp.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.38rem 0.6rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1.5px solid ${tp.id === selectedStatelessPacket.id ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                          background: tp.id === selectedStatelessPacket.id ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.76rem',
+                          fontWeight: tp.id === selectedStatelessPacket.id ? 700 : 500,
+                        }}
+                      >
+                        {tp.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem', fontFamily: 'var(--font-mono)' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1.5px solid var(--border-strong)', textAlign: 'left' }}>
+                          <th style={{ padding: '0.3rem' }}>#</th>
+                          <th style={{ padding: '0.3rem' }}>Interface</th>
+                          <th style={{ padding: '0.3rem' }}>Richtung</th>
+                          <th style={{ padding: '0.3rem' }}>Absender</th>
+                          <th style={{ padding: '0.3rem' }}>Protokoll</th>
+                          <th style={{ padding: '0.3rem' }}>Aktion</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {STATELESS_RULE_LIST.map((rule) => {
+                          const isHit = selectedStatelessPacket.matchedRuleId === rule.id;
+                          return (
+                            <tr
+                              key={rule.id}
+                              style={{
+                                borderBottom: '1px solid var(--border-subtle)',
+                                background: isHit
+                                  ? rule.action === 'erlauben'
+                                    ? 'var(--success-soft)'
+                                    : 'var(--danger-soft)'
+                                  : 'transparent',
+                                fontWeight: isHit ? 700 : 400,
+                              }}
+                            >
+                              <td style={{ padding: '0.32rem' }}>{rule.id}</td>
+                              <td style={{ padding: '0.32rem' }}>{rule.iface}</td>
+                              <td style={{ padding: '0.32rem' }}>{rule.dir}</td>
+                              <td style={{ padding: '0.32rem' }}>{rule.src}</td>
+                              <td style={{ padding: '0.32rem' }}>{rule.proto}</td>
+                              <td style={{ padding: '0.32rem' }}>{rule.action}</td>
+                            </tr>
+                          );
+                        })}
+                        <tr
+                          style={{
+                            background:
+                              selectedStatelessPacket.matchedRuleId === null
+                                ? fwPolicy === 'pessimistic'
+                                  ? 'var(--danger-soft)'
+                                  : 'var(--warning-soft)'
+                                : 'transparent',
+                            fontWeight: selectedStatelessPacket.matchedRuleId === null ? 700 : 400,
+                          }}
+                        >
+                          <td style={{ padding: '0.32rem' }}>5</td>
+                          <td style={{ padding: '0.32rem' }}>*</td>
+                          <td style={{ padding: '0.32rem' }}>*</td>
+                          <td style={{ padding: '0.32rem' }}>*</td>
+                          <td style={{ padding: '0.32rem' }}>*</td>
+                          <td style={{ padding: '0.32rem' }}>
+                            {fwPolicy === 'pessimistic' ? 'ablehnen (Default)' : 'erlauben (Default)'}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {(() => {
+                    const hitRule = STATELESS_RULE_LIST.find((r) => r.id === selectedStatelessPacket.matchedRuleId);
+                    if (hitRule) {
+                      return (
+                        <div
+                          className={`lab-status-banner ${hitRule.action === 'erlauben' ? 'success' : 'danger'}`}
+                          style={{ fontSize: '0.78rem' }}
+                        >
+                          <strong>First-Match Regel #{hitRule.id} ({hitRule.action}):</strong> {hitRule.explain}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        className={`lab-status-banner ${fwPolicy === 'pessimistic' ? 'danger' : 'warning'}`}
+                        style={{ fontSize: '0.78rem' }}
+                      >
+                        <strong>Default-Regel #5 greift:</strong>{' '}
+                        {fwPolicy === 'pessimistic'
+                          ? 'Pessimistische Strategie (Praxisstandard): Alles nicht explizit Erlaubte wird verworfen (DROP).'
+                          : 'Optimistische Strategie (unsicher!): Unbekannte Pakete werden durchgelassen, weil keine Verbotsregel passte.'}
+                      </div>
+                    );
+                  })()}
+                </>
+              ) : (
+                <>
+                  <div className="lab-controls">
+                    <button type="button" className="btn btn-sm" onClick={() => applyIptablesPreset('ssh')}>
+                      Preset: SSH (Folie 12-21)
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => applyIptablesPreset('established')}>
+                      Preset: ESTABLISHED (12-22)
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => applyIptablesPreset('spoofing')}>
+                      Preset: IP-Spoofing (12-23)
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '0.5rem' }}>
+                    <div>
+                      <label htmlFor="ipt-chain" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                        Kette (-A)
+                      </label>
+                      <select
+                        id="ipt-chain"
+                        value={iptChain}
+                        onChange={(e) => setIptChain(e.target.value as 'FORWARD' | 'INPUT' | 'OUTPUT')}
+                        style={{
+                          width: '100%',
+                          padding: '0.38rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <option value="FORWARD">FORWARD (Routing)</option>
+                        <option value="INPUT">INPUT (an Firewall)</option>
+                        <option value="OUTPUT">OUTPUT (von Firewall)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="ipt-iface" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                        Interface (-i)
+                      </label>
+                      <select
+                        id="ipt-iface"
+                        value={iptIface}
+                        onChange={(e) => setIptIface(e.target.value as '' | 'eth0' | 'eth1')}
+                        disabled={iptChain === 'OUTPUT'}
+                        style={{
+                          width: '100%',
+                          padding: '0.38rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <option value="">(alle)</option>
+                        <option value="eth0">eth0 (außen)</option>
+                        <option value="eth1">eth1 (innen)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="ipt-state" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                        State (-m state)
+                      </label>
+                      <select
+                        id="ipt-state"
+                        value={iptState}
+                        onChange={(e) => setIptState(e.target.value as 'none' | 'NEW' | 'ESTABLISHED,RELATED')}
+                        style={{
+                          width: '100%',
+                          padding: '0.38rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <option value="none">Stateless</option>
+                        <option value="NEW">NEW (Aufbau)</option>
+                        <option value="ESTABLISHED,RELATED">ESTABLISHED,RELATED</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="ipt-target" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                        Aktion (-j)
+                      </label>
+                      <select
+                        id="ipt-target"
+                        value={iptTarget}
+                        onChange={(e) => setIptTarget(e.target.value as 'ACCEPT' | 'DROP' | 'REJECT')}
+                        style={{
+                          width: '100%',
+                          padding: '0.38rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <option value="ACCEPT">ACCEPT (durchlassen)</option>
+                        <option value="DROP">DROP (still verwerfen)</option>
+                        <option value="REJECT">REJECT (mit Fehler)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {iptState !== 'ESTABLISHED,RELATED' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '0.5rem' }}>
+                      <div>
+                        <label htmlFor="ipt-proto" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                          Protokoll (-p)
+                        </label>
+                        <select
+                          id="ipt-proto"
+                          value={iptProto}
+                          onChange={(e) => setIptProto(e.target.value as 'tcp' | 'udp' | 'icmp')}
+                          style={{
+                            width: '100%',
+                            padding: '0.38rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.78rem',
+                          }}
+                        >
+                          <option value="tcp">tcp</option>
+                          <option value="udp">udp</option>
+                          <option value="icmp">icmp</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="ipt-src" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                          Absender (-s)
+                        </label>
+                        <input
+                          id="ipt-src"
+                          type="text"
+                          value={iptSrc}
+                          onChange={(e) => setIptSrc(e.target.value)}
+                          placeholder="z. B. 141.71.30.0/23"
+                          style={{
+                            width: '100%',
+                            padding: '0.38rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.76rem',
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="ipt-dst" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                          Empfänger (-d)
+                        </label>
+                        <input
+                          id="ipt-dst"
+                          type="text"
+                          value={iptDst}
+                          onChange={(e) => setIptDst(e.target.value)}
+                          placeholder="z. B. 10.2.0.1"
+                          style={{
+                            width: '100%',
+                            padding: '0.38rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.76rem',
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="ipt-dport" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                          Ziel-Port (--dport)
+                        </label>
+                        <input
+                          id="ipt-dport"
+                          type="text"
+                          value={iptDport}
+                          disabled={iptProto === 'icmp'}
+                          onChange={(e) => setIptDport(e.target.value)}
+                          placeholder="22"
+                          style={{
+                            width: '100%',
+                            padding: '0.38rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.76rem',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div
+                    style={{
+                      padding: '0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--code-bg)',
+                      border: '1.5px solid var(--code-border)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.78rem',
+                      color: 'var(--syn-type)',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    $ {generatedIptablesCmd}
+                  </div>
+
+                  <div className="lab-status-banner info" style={{ fontSize: '0.78rem' }}>
+                    <strong>Ketten-Merksatz:</strong> <code className="inline-code">INPUT</code> = an Firewall selbst ·{' '}
+                    <code className="inline-code">OUTPUT</code> = von Firewall selbst ·{' '}
+                    <code className="inline-code">FORWARD</code> = durchgereichte Pakete (eigentliche Filterregeln).
+                    Mit <code className="inline-code">-i eth0</code> prüft <code className="inline-code">iptables</code> auf
+                    Layer 2 die Eingangsschnittstelle gegen IP-Spoofing.
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

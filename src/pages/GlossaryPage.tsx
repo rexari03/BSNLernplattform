@@ -24,7 +24,8 @@ type CheatSheetTab =
   | 'scheduling'
   | 'paging-ram'
   | 'fs-chmod-raid'
-  | 'net-osi-ip';
+  | 'net-osi-ip'
+  | 'net-services-fw';
 
 export const GlossaryPage: React.FC<GlossaryPageProps> = ({ onNavigate }) => {
   const [mainTab, setMainTab] = useState<'glossary' | 'cheatsheets'>('glossary');
@@ -56,8 +57,8 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ onNavigate }) => {
         </div>
         <h1 className="page-title">Glossar &amp; Klausur-Spickzettel</h1>
         <p className="page-subtitle">
-          Durchsuche alle Fachbegriffe aus BSN oder nutze die 5 kompakten Spickzettel-Tabellen
-          für Shell &amp; UNIX, Scheduling &amp; Signale, Paging &amp; RAM, Dateisysteme/RAID sowie OSI &amp; IPv4/ARP.
+          Durchsuche alle Fachbegriffe aus BSN oder nutze die 6 kompakten Spickzettel-Tabellen
+          für Shell &amp; UNIX, Scheduling &amp; Signale, Paging &amp; RAM, Dateisysteme/RAID, OSI &amp; IPv4/IPv6/TCP sowie DNS, DHCP, Telnet &amp; Firewalls.
         </p>
       </div>
 
@@ -74,7 +75,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ onNavigate }) => {
           className={`tab-btn${mainTab === 'cheatsheets' ? ' active' : ''}`}
           onClick={() => setMainTab('cheatsheets')}
         >
-          Spickzettel-Tabellen (5)
+          Spickzettel-Tabellen (6)
         </button>
       </div>
 
@@ -178,6 +179,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ onNavigate }) => {
                 { id: 'paging-ram', label: 'Paging & RAM' },
                 { id: 'fs-chmod-raid', label: 'chmod, Links & RAID' },
                 { id: 'net-osi-ip', label: 'OSI, IPv4/IPv6 & TCP/UDP' },
+                { id: 'net-services-fw', label: 'DNS, DHCP, Telnet & Firewalls' },
               ] as const
             ).map((t) => (
               <button
@@ -539,6 +541,103 @@ echo 'Hallo $USER'   # Ausgabe: Hallo $USER`}
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {cheatTab === 'net-services-fw' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="table-card">
+                <div className="table-title">DNS (Kap. 9) &amp; DHCP / DHCPv6 (Kap. 10)</div>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Thema</th>
+                        <th>Fakten / Ablauf / Ports</th>
+                        <th>Klausur-Merksatz</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>DNS Basis &amp; Namen</strong></td>
+                        <td><code className="inline-code">UDP Port 53</code> · Baum (Root <code className="inline-code">.</code> → TLD → 2LD → Host)</td>
+                        <td><strong>FQDN</strong> endet auf <code className="inline-code">.</code> (absolut), <strong>PQDN</strong> ist relativ; <strong>Zone</strong> = Verwaltungsbereich eines NS (Zonendatei).</td>
+                      </tr>
+                      <tr>
+                        <td><strong>DNS Auflösung &amp; Records</strong></td>
+                        <td><strong>Rekursiv</strong> (komplette Antwort) vs. <strong>Iterativ</strong> (Verweis) · <code className="inline-code">A</code>, <code className="inline-code">AAAA</code>, <code className="inline-code">NS</code>, <code className="inline-code">MX</code>, <code className="inline-code">CNAME</code></td>
+                        <td><code className="inline-code">Non-authoritative</code> = Antwort aus Cache; Resolver prüft UDP-Antworten standardmäßig nicht gegen Spoofing.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>DHCP (IPv4)</strong></td>
+                        <td>Server <code className="inline-code">UDP 67</code>, Client <code className="inline-code">UDP 68</code> · <strong>DORA</strong>: <code className="inline-code">DISCOVER</code> → <code className="inline-code">OFFER</code> → <code className="inline-code">REQUEST</code> → <code className="inline-code">ACK</code></td>
+                        <td>Ohne IP über MAC (<code className="inline-code">FF-FF-FF-FF-FF-FF</code> Broadcast bei DISCOVER/REQUEST); 3 Arten: automatisch, dynamisch (Lease), manuell.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>IPv6: SLAAC &amp; DHCPv6</strong></td>
+                        <td><strong>Stateless:</strong> RS/RA + SLAAC (aus MAC) + DAD · <strong>Stateful:</strong> Multicast <code className="inline-code">FF02::1:2</code> (4-Msg: Solicit/Advertise/Request/Reply)</td>
+                        <td>2-Message Exchange (<code className="inline-code">FF02::1:3</code>) liefert nur Zusatzinfos (DNS/Routen), keine IP-Adresse!</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="table-card">
+                <div className="table-title">Telnet (Kap. 11) &amp; Sicherheit durch Firewalls (Kap. 12)</div>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Thema</th>
+                        <th>Eigenschaften / Regeln</th>
+                        <th>Klausur-Merksatz</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>Telnet &amp; netcat</strong></td>
+                        <td><code className="inline-code">TCP Port 23</code> · <strong>NVT</strong> (ASCII/EBCDIC, half/full duplex) · Alternative: <code className="inline-code">nc</code></td>
+                        <td>Klartext &amp; keine Authentisierung → abgelöst durch <strong>SSH</strong>; heute nur zum Testen von Textprotokollen (Kopf + Leerzeile + Rumpf).</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Firewall Grundlagen</strong></td>
+                        <td>Aktionen: <code className="inline-code">allow/pass</code>, <code className="inline-code">reject</code> (RST/ICMP), <code className="inline-code">drop</code>, verändern</td>
+                        <td><strong>Router:</strong> „Wohin?“ · <strong>Firewall:</strong> „Überhaupt?“ · Praxis: <strong>pessimistisch</strong> (explizit erlauben, Rest verbieten) &amp; niedrigste Ebene.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Stateless vs. Stateful</strong></td>
+                        <td>Stateless: isolierte Header (L2–L4), Hin- &amp; Rückweg-Regeln · Stateful: Verbindungstabelle (<code className="inline-code">inner</code>, <code className="inline-code">outer</code>, <code className="inline-code">proto</code>, <code className="inline-code">state</code>)</td>
+                        <td>Bei Stateful genügen Regeln für Verbindungsaufbau (<code className="inline-code">SYN</code>/<code className="inline-code">NEW</code>); UDP/ICMP erhalten temporäre Timeout-Einträge.</td>
+                      </tr>
+                      <tr>
+                        <td><strong>iptables, Proxy &amp; DMZ</strong></td>
+                        <td>Gruppen: <strong>Filter / NAT / Mangle</strong> · Ketten: <code className="inline-code">INPUT</code>, <code className="inline-code">OUTPUT</code>, <code className="inline-code">FORWARD</code> · Proxy (L7, z. B. <code className="inline-code">squid</code>)</td>
+                        <td><strong>IP-Spoofing</strong> auf L2 über Interface (<code className="inline-code">-i</code>) blocken. <strong>DMZ (Screened Subnet):</strong> 2 Paketfilter (verschiedene OS/SW) vs. 1 Filter mit 3 Interfaces (Single Point of Failure).</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <CodeBlock
+                language="bash"
+                title="Wichtige Kommandos für DNS, Telnet/nc & iptables"
+                code={`# DNS-Abfragen (A, NS, MX, AAAA)
+nslookup -query=MX hs-hannover.de
+nslookup -query=A hekate.inform.hs-hannover.de dns-1.dfn.de
+
+# Textbasierte Protokolle testen (Alternative zu telnet)
+nc example.org 80
+
+# iptables: Pessimistische Policy, IP-Spoofing-Schutz & Stateful-Regeln
+iptables -F FORWARD
+iptables -P FORWARD DROP
+iptables -A FORWARD -i eth0 -s 141.71.30.0/23 -j DROP
+iptables -A FORWARD -i eth1 -s !141.71.30.0/23 -j DROP
+iptables -A FORWARD -p tcp -d 10.2.0.1 --dport 22 -m state --state NEW -j ACCEPT
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT`}
+              />
             </div>
           )}
         </div>

@@ -3,13 +3,13 @@ import { Chapter } from '../../types/course';
 export const ch5Netze: Chapter = {
   id: 'ch5-netze',
   number: 5,
-  title: 'Rechnernetze, OSI, IPv4/IPv6 & Layer 4',
-  shortTitle: 'Netze & Layer',
+  title: 'Rechnernetze, Protokolle, Dienste & Firewalls',
+  shortTitle: 'Netze & Sicherheit',
   subtitle:
-    'Klassifikation, Kenngrößen, OSI vs. TCP/IP, Layer 1–3 (IPv4/ARP), IPv6/Multicast/NDP & Layer 4 (TCP/UDP)',
+    'Klassifikation, Kenngrößen, OSI/TCP-IP, Layer 1–4 (IPv4/IPv6/TCP/UDP), DNS, DHCP, Telnet & Firewalls',
   accentColor: '#be123c',
   iconName: 'Network',
-  lectureRef: 'Vorlesung Kapitel 5–8 · Betriebssysteme und Netzwerke',
+  lectureRef: 'Vorlesung Kapitel 5–12 · Betriebssysteme und Netze 1',
   learningGoals: [
     'Rechnernetze von verteilten Systemen abgrenzen sowie Netze nach Übertragungstechnik (Punkt-zu-Punkt vs. Broadcast) und logischem Bezug klassifizieren.',
     'Bandbreite (Hz), Signalfrequenz (Baud), Datenrate (Bit/s), Durchsatz, Latenz und RTT sauber unterscheiden und Übertragungszeiten berechnen.',
@@ -19,11 +19,15 @@ export const ch5Netze: Chapter = {
     'IPv4-Subnetze/CIDR berechnen, das Zusammenspiel von IP, ARP und Routing (Longest Prefix Match) verstehen sowie ip addr, ip neigh und ip route lesen.',
     'Multicasting (IGMP, PIM, IGMP Snooping, Multicast-MACs), IPv6-Adressen/Präfixe, EUI-64-Autokonfiguration und Neighbor Discovery (NDP) sicher anwenden.',
     'Layer 4 als erste Ende-zu-Ende-Schicht verstehen: Ports, Sockets, TCP (Header, 3-Wege-Handshake, Phantom Byte, Seq/Ack, FIN, Slow Start) und UDP vergleichen.',
+    'DNS-Namensraum (FQDN vs. PQDN), Domains vs. Zonen, rekursive vs. iterative Auflösung sowie Resource Record Types (A, AAAA, NS, MX, CNAME) sicher anwenden.',
+    'DHCP in IPv4 (Zuweisungsarten, DORA, MAC-Adressierung, dhcpd.conf/Leases) sowie DHCPv6 (Stateful 4-/2-Message) und Stateless Autoconfiguration (SLAAC/DAD) erklären.',
+    'Telnet (TCP Port 23, NVT, Befehlsmodus, netcat) und textbasierte Protokolle einordnen sowie die Sicherheitsrisiken (Klartext, fehlende Authentisierung) begründen.',
+    'Firewall-Konzepte (stateless vs. stateful Paketfilter, iptables-Ketten, IP-Spoofing-Schutz, Proxy/ALG, DMZ/Screened Subnet) entwerfen und bewerten.',
   ],
   labId: 'network-stack',
-  labTitle: 'Netzwerk-Stack-, IPv4/IPv6- & TCP-Labor',
+  labTitle: 'Netzwerk-Stack-, DNS/DHCP- & Firewall-Labor',
   labDescription:
-    'Verfolge die Paketkapselung durch alle OSI-Schichten, berechne Satelliten-Latenz, teste IPv4-CIDR & ARP, erzeuge IPv6/EUI-64/Solicited-Node-Adressen und spiele den TCP 3-Wege-Handshake Schritt für Schritt durch.',
+    'Verfolge die Paketkapselung durch alle OSI-Schichten, berechne Satelliten-Latenz, teste IPv4-CIDR & ARP, erzeuge IPv6/EUI-64-Adressen, spiele TCP-Handshake, DNS/DHCP-Abläufe und Stateful-Firewall-/iptables-Regeln durch.',
   lessons: [
     {
       id: 'ch5-motivation-klassifikation',
@@ -1367,7 +1371,7 @@ Praxisbeispiel Präfixe (64-Bit-Netzanteil = Global Routing Prefix + Subnet ID):
         'Beim Abbau führt ein einzelnes FIN zur halb geschlossenen Verbindung, bis auch die Gegenseite ihr FIN sendet.',
         'UDP (Header fest 8 B) ist verbindungslos und unzuverlässig ohne Überlastkontrolle – ideal für VoIP, Videostreaming und Multicast.',
       ],
-      relatedLessonIds: ['ch5-ipv6-multicast-ndp', 'ch5-layer3', 'ch5-osi-schichtenmodell'],
+      relatedLessonIds: ['ch5-ipv6-multicast-ndp', 'ch5-layer3', 'ch5-dns', 'ch5-telnet'],
       quiz: [
         {
           id: 'q-ch5-8-handshake',
@@ -1440,6 +1444,922 @@ Praxisbeispiel Präfixe (64-Bit-Netzanteil = Global Routing Prefix + Subnet ID):
           explanation:
             'UDP ergänzt IP im Wesentlichen um 16-Bit-Quell-/Zielports, Länge und optionale Checksum (fest 8 Bytes) – schnell und ideal für latenzkritische Anwendungen.',
           difficulty: 'basis',
+        },
+      ],
+    },
+    {
+      id: 'ch5-dns',
+      chapterId: 'ch5-netze',
+      number: '5.9',
+      title: 'Domain Name Service (DNS)',
+      subtitle: 'Hierarchischer Namensraum, FQDN vs. PQDN, Domain vs. Zone, rekursive/iterative Auflösung & Resource Records',
+      readingTimeMin: 12,
+      tags: ['DNS', 'FQDN', 'PQDN', 'DNS-Zone', 'Rekursiv', 'Iterativ', 'Resource Records', 'UDP 53'],
+      summary:
+        'Das Domain Name System (DNS) ist eine weltweit verteilte, hierarchische Datenbank, die menschenlesbare Namen (FQDNs) in IP-Adressen (und umgekehrt) auflöst sowie Zusatzdaten wie Mail- und Nameserver über Resource Record Types liefert.',
+      sections: [
+        {
+          id: 'ch5-9-motivation-baum',
+          heading: '1. Motivation, DNS-Baum & FQDN vs. PQDN',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'IPv4-Adressen (z. B. `141.71.30.206`) sind schwer zu merken, IPv6-Adressen kaum noch fehlerfrei einzutippen. Bis **1984** verwaltete das *Network Information Center (NIC)* des Defense Data Networks alle Rechnernamen zentral in einer einzigen Datei (`hosts.txt`), die jeder ARPAnet-Host per FTP herunterladen musste. Bei stark wachsender Host-Anzahl skaliert das nicht. Deshalb entwarf **Paul Mockapetris (1983)** das **Domain Name System (DNS)** als **verteilte Datenbankanwendung** (definiert u. a. in **RFC 881–883, 1034, 1035**, ergänzt durch RFC 920/921/973/974).',
+            },
+            {
+              type: 'bullets',
+              title: 'Grundlegende Eigenschaften & Vorteile von DNS',
+              items: [
+                '**Transport & Port:** Baut standardmäßig auf **UDP** (Transportschicht) und dem Well-Known-Port **53** auf.',
+                '**Geringe Übertragungslast:** Host-Tabellen müssen nicht mehr vollständig übertragen werden.',
+                '**Delegation & Skalierbarkeit:** Ein Netzverwalter teilt Domains in autonome Verwaltungseinheiten auf und delegiert deren Pflege — Änderungen erfolgen lokal ohne Aktion auf höherer Ebene.',
+                '**Flexibilität:** Relativ risikolose Änderung von IP-Adressen oder Namen; einem Namen können auch **mehrere IP-Adressen** zugeordnet sein (z. B. Lastverteilung via mehrere `A`-Records hinter `CNAME`-Aliasen).',
+              ],
+            },
+            {
+              type: 'diagram',
+              title: 'Der hierarchische, zyklenfreie DNS-Baum',
+              ascii: `                        (.)  Root-Domain (namenlose Wurzel)
+           ┌──────┬──────┼──────┬──────┬──────┐
+          fr     edu    gov    com     uk     de        <- Top-Level-Domains (TLD)
+                  │             │             ├──────────┐
+              stanford        yahoo     hs-hannover   hannover   <- 2nd-Level-Domains (2LD / SLD)
+                  │             │             │          │
+                 www           de          inform       www      <- Subdomain (3LD) oder Host-Name
+                                              │
+                                          server01               <- Host-Name (Blatt)
+                                 (server01.inform.hs-hannover.de.)`,
+              caption: 'Teilbäume heißen (DNS-)Domain; die Blätter sind Host-Namen. Der komplette Baum bildet den DNS-Namensraum.',
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'FQDN (Fully Qualified Domain Name)',
+              leftPoints: [
+                'Vollständiger Pfad **vom Blatt bis zur Wurzel** — für jede Baumkante wird ein Punkt (`.`) gesetzt.',
+                '**Eindeutige Bezeichnung** (Vergleich: absoluter Pfad im Dateisystem).',
+                'Endet korrekterweise mit einem **abschließenden Punkt** (Kante TLD → Root), z. B. `www.inform.hs-hannover.de.` (wird im Browser meist weggelassen).',
+                'Achtung: `www.inform.hs-hannover.de.` und `www.hs-hannover.de.` sind **unterschiedliche Rechner**!',
+              ],
+              rightTitle: 'PQDN (Partially Qualified Domain Name)',
+              rightPoints: [
+                'Stellt **nicht** den gesamten Pfad bis zur Wurzel dar, sondern nur einen Unterbaum.',
+                '**Nicht eindeutig**, sondern im Kontext zu interpretieren (Vergleich: relativer Pfad im Dateisystem).',
+                'Endet **ohne** Punkt; wird relativ zur konfigurierten lokalen Domain ergänzt.',
+                'Beispiel: Name `ssh` + lokale Domain `inform.hs-hannover.de.` → `ssh.inform.hs-hannover.de.`',
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'warning',
+              title: 'Zeichensatz & IDNA-Phishing-Risiko',
+              body: 'Ursprünglich waren in DNS-Namen nur **ASCII-Zeichen** erlaubt. Seit **IDNA** (*Internationalizing Domain Names in Applications*) sind fast alle **Unicode-Zeichen** zulässig. **Sicherheitsproblem:** Betrüger nutzen optisch fast identische Unicode-Zeichen (Homoglyphen), um Opfer auf gefälschte Webseiten zu locken.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-9-zonen-aufloesung',
+          heading: '2. Aufgaben, Domain vs. Zone & Rekursive vs. Iterative Auflösung',
+          blocks: [
+            {
+              type: 'bullets',
+              title: 'Aufgaben von DNS und eines Name-Servers (NS) einer Domain X',
+              items: [
+                '**Forward-Lookup-Zone:** Abbildung von **Name → IP-Adresse**.',
+                '**Reverse-Lookup-Zone:** Abbildung von **IP-Adresse → Name**.',
+                '**Wissen eines Name-Servers für Domain X:** (1) Kennt Namen/IP-Adressen aller Rechner der Domain X, für die er zuständig ist; (2) kennt die IP-Adressen aller Name-Server für Subdomains von X; (3) kennt die IP-Adressen der **Root-Name-Server**.',
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'exam-trap',
+              title: 'Klausurklassiker: Unterschied zwischen DNS-Domain und DNS-Zone',
+              body: 'Eine **DNS-Domain** ist jeder logische Teilbaum im DNS-Namensraum (z. B. `hs-hannover.de` inkl. `rz` und `inform`). Eine **DNS-Zone** ist dagegen der konkrete **Verwaltungsausschnitt**, für den ein einzelner Name-Server die **autorisierende Quelle** (in Form einer **Zonendatei**) ist. Verwaltet ein NS `hs-hannover.de` samt `rz` und `inform` in *einer* Zonendatei (wenig Hardware, aber ggf. Performance-/Ortsnachteile), deckt eine Zone mehrere Subdomains ab. Gliedert man `inform.hs-hannover.de` in eine **eigene Zone** aus, besitzt diese eine eigene Zonendatei und einen eigenen NS.',
+            },
+            {
+              type: 'diagram',
+              title: 'Zusammenarbeit von Name-Servern: Rekursive vs. Iterative Auflösung',
+              ascii: `                                    [2] Query: www.uni-kl.de?
+                                   ┌──────────────────────────────> [DNS Root-Server]
+                                   │<────────────────────────────── [3] IP der ".de." NS
+[Client / Resolver]                │
+   │  [1] Query: www.uni-kl.de?    │  [4] Query: www.uni-kl.de?
+   │  (REKURSIVE Anfrage)          ├──> [Am Client konfigurierter  ──> [Name-Server ".de."]
+   │──────────────────────────────>│     Name-Server]              <── [5] IP der ".uni-kl.de." NS
+   │                               │  (führt ITERATIVE Anfragen aus)
+   │<──────────────────────────────┤  [6] Query: www.uni-kl.de?
+   │  [8] Response: 131.246.120.130│──────────────────────────────> [Name-Server ".uni-kl.de."]
+   │                               │<────────────────────────────── [7] Response: 131.246.120.130
+   └──[9] Verbindungsaufbau zu 131.246.120.130 (Server www.uni-kl.de)`,
+              caption: 'Der Client (Resolver/Stub-Resolver) prüft zuerst lokalen Cache & /etc/hosts und fragt dann per UDP Port >1024 -> Port 53 den konfigurierten NS.',
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'Rekursives Verhalten (recursive)',
+              leftPoints: [
+                'Der Name-Server liefert entweder die **komplette Antwort** oder eine **Fehlermeldung**.',
+                'Der Client-Resolver bleibt einfach und benötigt keinen komplexen Code.',
+                'Aus Client-Sicht vollständig **transparent** (z. B. der am Client konfigurierte NS).',
+              ],
+              rightTitle: 'Iteratives Verhalten (iterative)',
+              rightPoints: [
+                'Der Name-Server liefert als Antwort einen **Verweis (IP-Adressen)** auf einen anderen, näher zuständigen Name-Server.',
+                'Ziel: Ein (stark belasteter) Name-Server (z. B. Root-, TLD-NS) soll **möglichst wenig Arbeit** haben.',
+                'Der anfragende Server arbeitet die Verweise Schritt für Schritt ab.',
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'warning',
+              title: 'Sicherheitslücken im klassischen UDP-DNS-Ablauf',
+              body: 'Bei einer Standard-UDP-Antwort prüft der klassische Resolver **nicht kryptografisch**, ob das Antwortpaket tatsächlich vom angefragten Name-Server stammt, und teilweise **nicht einmal**, ob er überhaupt eine Anfrage geschickt hatte. Zudem enthalten Antworten oft Zusatzinformationen (*Additional/Authority RRs*), die im **Cache** gespeichert werden — Grundlage für **DNS Spoofing / Cache Poisoning**.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-9-records-tools',
+          heading: '3. Resource Record Types & Diagnose-Werkzeuge',
+          blocks: [
+            {
+              type: 'table',
+              title: 'Wichtige DNS Resource Record Types',
+              headers: ['Record Type', 'Bedeutung / gelieferte Information', 'Beispiel / Besonderheit'],
+              rows: [
+                ['**`A`**', 'IPv4-Adresse zu einem FQDN', 'Standard bei `nslookup`; z. B. `hekate.inform.hs-hannover.de -> 141.71.30.217`.'],
+                ['**`AAAA`**', 'IPv6-Adresse zu einem FQDN', 'Analog zu `A`, liefert 128-Bit-IPv6-Adresse (z. B. `2001:638:614:1720::1c3`).'],
+                ['**`NS`**', 'Zuständiger Name-Server einer Domain', 'Verwaltet die Zonendatei; meist mehrere Einträge als **Ausfallschutz** (`dns-1.dfn.de`, `dns1.hs-hannover.de`, …).'],
+                ['**`MX`**', 'Mail Exchanger (Mail-Server einer Domain)', 'Nimmt E-Mails für die Domain an; Einträge sind nach **Priorität** sortiert (niedrigere Zahl = höhere Priorität).'],
+                ['**`CNAME`**', 'Canonical Name (Alias)', 'Verweist einen Alias-Namen auf einen anderen Namen (z. B. `www.yahoo.de -> rc.yahoo.com`).'],
+              ],
+            },
+            {
+              type: 'code',
+              language: 'bash',
+              title: 'DNS-Abfragen mit nslookup (Unix & Windows) sowie host / dig (Unix)',
+              code: `# Standard-Abfrage (Type A) an den lokal konfigurierten Nameserver (Port 53)
+nslookup -query=A hekate.inform.hs-hannover.de
+# -> "Non-authoritative answer" (Antwort stammt meist aus dem Cache!)
+
+# Zuständige Nameserver (NS) einer Domain ermitteln
+nslookup -query=NS hs-hannover.de
+
+# Zuständigen Nameserver direkt befragen -> autoritative Antwort (aktueller Datenbestand, kein Cache!)
+nslookup -query=A hekate.inform.hs-hannover.de dns-1.dfn.de
+
+# IPv6-Adresse (AAAA) und Mailserver (MX) abfragen
+nslookup -query=AAAA hekate.inform.hs-hannover.de
+nslookup -query=MX hs-hannover.de
+
+# Weitere Unix-Tools: host <name>, dig <name> <type>`,
+              caption: 'Fehlt der Hinweis „Non-authoritative answer“, stammt die Antwort direkt aus der Zonendatei des zuständigen Name-Servers.',
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'DNS (Paul Mockapetris 1983, RFC 1034/1035, UDP Port 53) ersetzt die zentrale hosts.txt durch eine verteilte, baumstrukturierte Datenbank.',
+        'FQDN = vollständiger Pfad vom Blatt bis zur namenlosen Root-Domain mit abschließendem Punkt; PQDN = relativer Name im Kontext einer lokalen Domain.',
+        'Domain = jeder Teilbaum im DNS-Baum; Zone = Verwaltungsausschnitt mit eigener Zonendatei auf einem autorisierenden Name-Server.',
+        'Rekursiv: NS liefert fertige Antwort oder Fehler (einfacher Client-Resolver); Iterativ: NS liefert Verweis (IP) auf nächsten NS (wenig Last).',
+        'Resource Record Types: A (IPv4), AAAA (IPv6), NS (Nameserver/Ausfallschutz), MX (Mailserver mit Priorität), CNAME (Alias).',
+        'Non-Authoritative = Antwort aus dem Cache eines nicht zuständigen NS; Authoritative = direkt aus dem aktuellen Datenbestand des zuständigen NS.',
+      ],
+      relatedLessonIds: ['ch5-layer4-tcp-udp', 'ch5-dhcp', 'ch5-layer3'],
+      quiz: [
+        {
+          id: 'q-ch5-9-fqdn',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dns',
+          type: 'single-choice',
+          question:
+            'Woran erkennt man formal den Unterschied zwischen einem **FQDN** und einem **PQDN**?',
+          options: [
+            'Ein FQDN enthält immer eine IPv4-Adresse, ein PQDN nur IPv6.',
+            'Ein FQDN beschreibt den vollständigen Pfad bis zur Root-Domain und endet formal mit einem Punkt (`.`), ein PQDN nicht.',
+            'Ein PQDN darf nur maximal drei Zeichen lang sein.',
+            'Ein FQDN wird ausschließlich über TCP Port 80 aufgelöst.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Der abschließende Punkt repräsentiert die Kante von der Top-Level-Domain zur namenlosen Root-Domain. Ein PQDN ist wie ein relativer Pfad vom Kontext abhängig.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-9-domain-zone',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dns',
+          type: 'single-choice',
+          question:
+            'Worin liegt der Unterschied zwischen einer **DNS-Domain** und einer **DNS-Zone**?',
+          options: [
+            'Es gibt keinen Unterschied; beide Begriffe sind identisch.',
+            'Eine Domain ist ein Teilbaum im DNS-Namensraum; eine Zone ist der Ausschnitt, für den ein einzelner Name-Server per Zonendatei autorisierend zuständig ist.',
+            'Eine Zone existiert nur bei IPv6, eine Domain nur bei IPv4.',
+            'Eine Domain enthält maximal einen Host, eine Zone mindestens 100 Hosts.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Eine Zone kann eine Domain samt mehrerer Subdomains umfassen oder Subdomains an eigene Zonen mit eigenen Name-Servern ausgliedern.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-9-rekursiv-iterativ',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dns',
+          type: 'single-choice',
+          question:
+            'Wie unterscheidet sich das **iterative** Verhalten eines DNS-Servers vom **rekursiven** Verhalten?',
+          options: [
+            'Bei iterativem Verhalten liefert der Name-Server die komplette Endantwort; bei rekursivem Verhalten nur einen Verweis.',
+            'Bei iterativem Verhalten liefert der Name-Server einen Verweis (IP-Adressen) auf einen anderen Name-Server, um selbst möglichst wenig Arbeit zu haben.',
+            'Iteratives DNS nutzt immer Port 23, rekursives DNS Port 67.',
+            'Iteratives Verhalten ist nur für Reverse-Lookups zulässig.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Root- und TLD-Server antworten iterativ mit Verweisen, während der am Client konfigurierte Name-Server rekursiv die komplette Auflösung für den Client übernimmt.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-9-records',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dns',
+          type: 'single-choice',
+          question:
+            'Welche Bedeutung hat die Kennzeichnung **`Non-authoritative answer`** bei einer `nslookup`-Abfrage nach Record Type `A`?',
+          options: [
+            'Die IP-Adresse ist ungültig und darf nicht verwendet werden.',
+            'Die Antwort stammt nicht direkt vom zuständigen Name-Server der Zone, sondern meist aus einem Cache.',
+            'Der angefragte Host besitzt nur eine IPv6-Adresse (`AAAA`).',
+            'Der DNS-Server hat die Anfrage über ICMP statt UDP beantwortet.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Nur wenn der für die Zone zuständige (autorisierende) Name-Server direkt befragt wird, stammt die Antwort garantiert aus dem aktuellen Datenbestand der Zonendatei.',
+          difficulty: 'klausur',
+        },
+      ],
+    },
+    {
+      id: 'ch5-dhcp',
+      chapterId: 'ch5-netze',
+      number: '5.10',
+      title: 'DHCP (IPv4 & IPv6 / SLAAC)',
+      subtitle: 'BOOTP-Erweiterung, Zuweisungstechniken, DORA & MAC-Adressierung, dhcpd.conf/Leases, DHCPv6 & SLAAC/DAD',
+      readingTimeMin: 13,
+      tags: ['DHCP', 'DORA', 'Lease', 'UDP 67/68', 'dhcpd.conf', 'DHCPv6', 'SLAAC', 'DAD'],
+      summary:
+        'Das Dynamic Host Configuration Protocol (DHCP) weist Clients automatisch IP-Adressen und Netzwerkparameter zu. In IPv6 ergänzen sich Stateless Autoconfiguration (SLAAC + DAD) und Stateful/Stateless DHCPv6 über Multicast.',
+      sections: [
+        {
+          id: 'ch5-10-grundlagen-zuweisung',
+          heading: '1. Aufgaben, Eigenschaften & die drei Zuweisungstechniken',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: '**DHCP (Dynamic Host Configuration Protocol)** — spezifiziert in **RFC 1541 (1993)** und **RFC 2131 (1997)** — erweitert das ältere **BOOTP** (RFC 951/1542). Es weist Client-Rechnern nicht nur eine **IP-Adresse** zu, sondern liefert auch zentrale Konfigurationsparameter wie **Netzmaske**, **Adresse des Routers (Default-Gateway)**, **Broadcast-Adresse**, **DNS-Server** und **NTP-Server**. Vorteile: minimaler Konfigurationsaufwand an Clients und Wiederverwendung knapper IP-Adressen (z. B. bei Laptops).',
+            },
+            {
+              type: 'bullets',
+              title: 'Standard-Portnummern (UDP)',
+              items: [
+                '**DHCP-Server:** Port **67** (`bootps`).',
+                '**DHCP-Client:** Port **68** (`bootpc`).',
+              ],
+            },
+            {
+              type: 'table',
+              title: 'Die drei DHCP-Zuweisungsmechanismen für IP-Adressen',
+              headers: ['Technik', 'Funktionsweise', 'Typischer Einsatzzweck'],
+              rows: [
+                ['**Automatische Zuweisung**', 'Server vergibt beim ersten Kontakt eine beliebige freie, aber fortan **feste** Adresse aus dem Pool.', 'Netze mit genügend IP-Adressen für alle Rechner, in denen nur die Client-Konfiguration vereinfacht werden soll.'],
+                ['**Dynamische Zuweisung**', 'Server vergibt Adresse nur auf Zeit (**Lease**). Danach wird sie wieder frei (oder vom Client verlängert).', 'Netze mit **mehr Clients als IP-Adressen**, die nicht alle gleichzeitig online sind (z. B. Laptops, WLAN).'],
+                ['**Manuelle Zuweisung**', 'Administrator legt die Zuordnung (z. B. über MAC) fest; DHCP transportiert die Konfiguration nur.', 'Server/Drucker, die immer unter derselben, vorab bekannten IP-Adresse erreichbar sein müssen.'],
+              ],
+            },
+          ],
+        },
+        {
+          id: 'ch5-10-nachrichten-dora',
+          heading: '2. Nachrichtentypen, DORA-Ablauf & MAC-Adressierung ohne IP-Stack',
+          blocks: [
+            {
+              type: 'table',
+              title: 'DHCP-Nachrichtentypen',
+              headers: ['Nachricht', 'Sender → Richtung', 'Bedeutung'],
+              rows: [
+                ['**`DHCP DISCOVER`**', 'Client (Broadcast)', 'Sucht im lokalen Netz nach verfügbaren DHCP-Servern.'],
+                ['**`DHCP OFFER`**', 'Server (Broadcast/Unicast)', 'Bietet dem Client IP-Adresse, Lease-Time und Konfigurationsparameter an.'],
+                ['**`DHCP REQUEST`**', 'Client (Broadcast an alle Server)', 'Akzeptiert das Angebot **eines** Servers (Server Identifier) und weist alle übrigen Angebote ab.'],
+                ['**`DHCP ACK`**', 'Server → Client', 'Bestätigt verbindlich Netzwerkadresse und Konfigurationsparameter.'],
+                ['**`DHCP NAK`**', 'Server → Client', 'Lehnt eine Anfrage für bestimmte Konfigurationsparameter ab.'],
+                ['**`DHCP DECLINE`**', 'Client → Server', 'Meldet dem Server, dass angebotene Parameter ungültig sind (z. B. IP bereits belegt).'],
+                ['**`DHCP RELEASE`**', 'Client → Server', 'Gibt die Konfiguration vorzeitig zurück, wenn sie nicht mehr benötigt wird (z. B. beim Herunterfahren).'],
+              ],
+            },
+            {
+              type: 'diagram',
+              title: 'DHCP-Ablauf (DORA) und Client-Zustände',
+              ascii: `Server (nicht gewählt)          Client (Status)             Server (ausgewählt)
+        │                        [Status: Init]                      │
+        │<──── DHCPDISCOVER ───────────┴────────── DHCPDISCOVER ────>│ (MAC: FF:FF:FF:FF:FF:FF)
+        │                      [Status: Selecting]                   │
+        │───── DHCPOFFER ─────────────>┬<─────────── DHCPOFFER ──────│ (an Client-MAC)
+        │                    (wählt Konfiguration)                   │
+        │<──── DHCPREQUEST ────────────┴────────── DHCPREQUEST ─────>│ (MAC: FF:FF:FF:FF:FF:FF)
+        │                     [Status: Requesting]                   │
+        │                              │<──────────── DHCPACK ───────│ (an Client-MAC)
+        │                       [Status: Bound]                      │
+        │                    ... OS fährt herunter ...               │
+        │                              │────────── DHCPRELEASE ─────>│ (verwirft Reservierung)`,
+              caption: 'Durch den Broadcast bei DHCPREQUEST erfahren auch nicht gewählte Server, dass ihr Angebot abgelehnt wurde.',
+            },
+            {
+              type: 'callout',
+              variant: 'exam-trap',
+              title: 'Wie nutzt DHCP UDP-Ports, obwohl der Client noch gar keine IP hat?',
+              body: 'Bevor DHCP abgeschlossen ist, ist der IP-Stack des Clients noch nicht initialisiert — die Schichten darunter (Ethernet/MAC) funktionieren aber bereits. **RFC 2131** verlangt daher eine *„creative use of the client’s TCP/IP software“*: Der Stack akzeptiert IP-Pakete, die an die **Hardware-Adresse (MAC)** des Clients zugestellt werden, noch bevor eine IP konfiguriert ist. Auf Layer 2 gehen `DISCOVER` und `REQUEST` an die Broadcast-MAC **`FF-FF-FF-FF-FF-FF`** (IP `0.0.0.0 -> 255.255.255.255`), während `OFFER` und `ACK` an die **MAC des Clients** adressiert werden.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-10-server-ipv6',
+          heading: '3. DHCP-Server-Konfiguration & Adressbezug in IPv6 (DHCPv6 vs. SLAAC)',
+          blocks: [
+            {
+              type: 'ordered',
+              title: 'Einrichtung eines DHCP-Servers (z. B. isc-dhcp-server unter Ubuntu/Debian)',
+              items: [
+                '**Planung:** Adresskonzept dokumentieren (Netzgröße/Maske, feste IPs für Server & Router, dynamischer Pool, normale/maximale Lease-Zeit).',
+                '**Umsetzung:** Konzept in `/etc/dhcp/dhcpd.conf` übersetzen (`subnet`, `range`, `group`, `host`, Optionen wie `routers`, `domain-name-servers`, `broadcast-address`, `default-lease-time`, `max-lease-time`).',
+                '**Test & Betrieb:** Dienst starten/neustarten (`systemctl start|stop|restart isc-dhcp-server` bzw. `/etc/init.d/isc-dhcp-server ...`); vergebene Adressen protokolliert der Server in `/var/lib/dhcp/dhcpd.leases` (`binding state active` / `free`).',
+              ],
+            },
+            {
+              type: 'code',
+              language: 'config',
+              title: 'Auszug aus /etc/dhcp/dhcpd.conf',
+              code: `ddns-update-style none;
+option domain-name "example.org";
+option domain-name-servers ns1.example.org, ns2.example.org;
+authoritative;
+
+subnet 192.168.7.0 netmask 255.255.255.0 {
+  range 192.168.7.50 192.168.7.100;
+  option routers 192.168.7.250;
+  option broadcast-address 192.168.7.255;
+  default-lease-time 600;   # 10 Minuten
+  max-lease-time 7200;      # 120 Minuten
+}`,
+              caption: 'Feste Host-Zuordnungen lassen sich zusätzlich über group { host ... { ... } }-Blöcke definieren.',
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'IPv6: Stateful Autoconfiguration (DHCPv6)',
+              leftPoints: [
+                'Alle Angaben (inkl. IPv6-Adresse) kommen vom **DHCPv6-Server** (komplette Neuentwicklung, **nicht kompatibel** zu DHCPv4).',
+                'Kommunikation per **Multicast** statt Broadcast; Routen werden weiterhin direkt vom Router abgefragt.',
+                '**Four Message Exchange** (Adressbezug): (1) Client sendet `Solicit` an **`FF02::1:2`** → (2) Server antwortet `Advertise` → (3) Client sendet `Request` an gewählten Server → (4) Server bestätigt mit `Reply`.',
+                '**Two Message Exchange** (nur Zusatzinfos, keine IP): `Information-Request` an **`FF02::1:3`** → `Reply` (DNS-Server, Routen, …).',
+              ],
+              rightTitle: 'IPv6: Stateless Autoconfiguration (SLAAC)',
+              rightPoints: [
+                '1. **Router-Abfrage (RS/RA):** Client erfährt Netz-Präfixe direkt von den Routern.',
+                '2. **SLAAC:** Rechner generiert seine IPv6-Adresse selbst aus Präfix + MAC-Adresse (für jedes bekannte Netz).',
+                '3. **DAD (*Duplicate Address Detection*):** Prüft im Netz, ob die erzeugte Adresse wirklich unbenutzt ist.',
+                '4. **Optional Stateless DHCPv6:** Keine IP-Anfrage, sondern nur Abruf allgemeiner Infos (z. B. **DNS-Server**, Domain).',
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'tip',
+              title: 'Praxis-Hinweis aus der Vorlesung: SSH-Port-Forwarding als HTTP-Proxy',
+              body: 'Ist ein interner Dienst (z. B. Moodle) nur aus dem Hochschulnetz erreichbar, lässt sich ein lokaler SSH-Tunnel zum Hochschul-Proxy aufbauen (`ssh -Y -L4711:proxy.inform.hs-hannover.de:3128 -l userid ssh.inform.hs-hannover.de`) und im Browser `localhost:4711` als HTTP-Proxy eintragen.',
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'DHCP (RFC 1541/2131) erweitert BOOTP, nutzt UDP Port 67 (Server) / 68 (Client) und verteilt IP, Netzmaske, Gateway, DNS & NTP.',
+        'Drei Zuweisungsarten: automatisch (beliebig, aber fest), dynamisch (zeitlich begrenzter Lease), manuell (vom Admin vorgegeben).',
+        'DORA-Ablauf: DISCOVER (Broadcast) -> OFFER -> REQUEST (Broadcast an alle Server!) -> ACK; dazu NAK, DECLINE und RELEASE.',
+        'Ohne initialisierten IP-Stack adressiert DHCP über Layer-2-MACs (FF-FF-FF-FF-FF-FF bzw. Client-MAC); RFC 2131 erlaubt diese „kreative“ Stack-Nutzung.',
+        'Linux isc-dhcp-server: Konfiguration in /etc/dhcp/dhcpd.conf, aktive/freie Leases in /var/lib/dhcp/dhcpd.leases.',
+        'IPv6 kennt Stateful (DHCPv6: 4-Message an FF02::1:2, 2-Message an FF02::1:3) und Stateless (RS/RA -> SLAAC -> DAD + ggf. Stateless DHCPv6 für DNS).',
+      ],
+      relatedLessonIds: ['ch5-ipv6-multicast-ndp', 'ch5-dns', 'ch5-layer2'],
+      quiz: [
+        {
+          id: 'q-ch5-10-dora',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dhcp',
+          type: 'single-choice',
+          question:
+            'Warum sendet der DHCP-Client die Nachricht **`DHCP REQUEST`** als **Broadcast** an alle DHCP-Server im Netz, obwohl er bereits ein Angebot (`DHCP OFFER`) ausgewählt hat?',
+          options: [
+            'Weil DHCP grundsätzlich keine Unicast-Nachrichten unterstützt.',
+            'Damit gleichzeitig das gewählte Angebot akzeptiert und alle übrigen DHCP-Server informiert werden, dass ihre Angebote abgewiesen wurden.',
+            'Um den DNS-Cache aller Router zu leeren.',
+            'Weil zu diesem Zeitpunkt die MAC-Adresse des Clients noch unbekannt ist.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Durch den Broadcast erfahren die nicht gewählten DHCP-Server sofort, dass sie ihre vorläufig reservierten IP-Adressen wieder freigeben können.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-10-zuweisung',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dhcp',
+          type: 'single-choice',
+          question:
+            'Welche DHCP-Zuweisungstechnik eignet sich für ein Netz mit **mehr Clients (z. B. Laptops) als verfügbaren IP-Adressen**, in dem nicht alle Geräte gleichzeitig online sind?',
+          options: [
+            'Manuelle Zuweisung',
+            'Automatische Zuweisung',
+            'Dynamische Zuweisung (Leasing)',
+            'Stateless Address Resolution',
+          ],
+          correctIndex: 2,
+          explanation:
+            'Bei der dynamischen Zuweisung wird eine IP-Adresse nur für eine begrenzte Lease-Zeit vergeben und nach Ablauf bzw. Release wieder für andere Clients frei.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-10-mac-ports',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dhcp',
+          type: 'single-choice',
+          question:
+            'Welche UDP-Ports und Layer-2-Zieladressen werden beim Start eines DHCPv4-Clients (`DHCP DISCOVER` → `DHCP OFFER`) verwendet?',
+          options: [
+            'Client Port 68 → Server Port 67; DISCOVER an Broadcast-MAC `FF-FF-FF-FF-FF-FF`, OFFER an Client-MAC.',
+            'Client Port 53 → Server Port 23; beide Nachrichten an Unicast-IP.',
+            'Client Port 67 → Server Port 68; beide Nachrichten an Multicast `FF02::1:2`.',
+            'Client Port 80 → Server Port 443; DISCOVER direkt an das Default-Gateway.',
+          ],
+          correctIndex: 0,
+          explanation:
+            'DHCPv4 nutzt Server-Port 67 und Client-Port 68. Da noch keine IP konfiguriert ist, läuft DISCOVER an die Broadcast-MAC und OFFER direkt an die Client-MAC.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-10-ipv6-slaac',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-dhcp',
+          type: 'single-choice',
+          question:
+            'Welche Aussage zu **DHCPv6 und Stateless Autoconfiguration (SLAAC)** in IPv6 ist korrekt?',
+          options: [
+            'DHCPv6 ist vollständig abwärtskompatibel zu DHCPv4 und nutzt IPv4-Broadcasts.',
+            'Der DHCPv6 Two Message Exchange (`FF02::1:3`) dient zum Beziehen einer IPv6-Adresse ohne Router.',
+            'Bei SLAAC generiert der Host seine IPv6-Adresse selbst (aus Präfix + MAC), prüft sie per DAD und fragt bei Bedarf DNS-Server über Stateless DHCPv6 ab.',
+            'DAD (*Duplicate Address Detection*) wird nur in IPv4 verwendet.',
+          ],
+          correctIndex: 2,
+          explanation:
+            'DHCPv6 ist eine inkompatible Neuentwicklung über Multicast; der 2-Message-Exchange ruft nur Netzinfos (keine IP) ab. Bei SLAAC erfolgen RS/RA → Adressgenerierung → DAD → ggf. Stateless DHCPv6.',
+          difficulty: 'klausur',
+        },
+      ],
+    },
+    {
+      id: 'ch5-telnet',
+      chapterId: 'ch5-netze',
+      number: '5.11',
+      title: 'Telnet & textbasierte Anwendungsprotokolle',
+      subtitle: 'Terminal-Begriff, TCP Port 23, Network Virtual Terminal (NVT), Befehlsmodus, netcat (nc) & Sicherheitsrisiken',
+      readingTimeMin: 8,
+      tags: ['Telnet', 'NVT', 'TCP 23', 'netcat', 'SSH', 'Klartext', 'Textprotokolle'],
+      summary:
+        'Telnet ermöglicht über TCP Port 23 und das Network Virtual Terminal (NVT) eine Remote-Terminal-Verbindung. Da alle Daten unverschlüsselt und ohne Authentisierung übertragen werden, ist Telnet zur Administration durch SSH abgelöst und dient heute nur noch zum Testen textbasierter Protokolle (oft ersetzt durch netcat).',
+      sections: [
+        {
+          id: 'ch5-11-terminal-nvt',
+          heading: '1. Terminal-Begriff & Network Virtual Terminal (NVT)',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Das Adjektiv *terminal* (lat. *terminare* = abgrenzen, begrenzen, beenden) bedeutet „am Ende gelegen“. In der IT bezeichnet ein **Terminal** eine Konsole bzw. ein Benutzerendgerät zur Ein- und Ausgabe von Daten (historisches Beispiel: **VT100-Terminal**). Eine **Terminal-Verbindung** baut eine Sitzung zu einem entfernten Rechner auf (**Remote-Login**).',
+            },
+            {
+              type: 'bullets',
+              title: 'Eigenschaften des Telnet-Service',
+              items: [
+                '**Transport & Port:** Setzt auf **TCP/IP** auf und verwendet **Port-Nr. 23** für Remote-Login.',
+                '**Network Virtual Terminal (NVT):** Auf beiden Systemen (Client und Server) wird ein standardisiertes virtuelles Terminal implementiert.',
+                '**Aufgabe 1 des NVT:** Abstraktion von unterschiedlichen **Zeichensatzkodierungen** (z. B. **ASCII vs. EBCDIC**).',
+                '**Aufgabe 2 des NVT:** Abstraktion von **Kommunikationsdetails** (z. B. **Half-Duplex vs. Full-Duplex**).',
+              ],
+            },
+            {
+              type: 'diagram',
+              title: 'Telnet-Architektur mit VT-Umsetzung (NVT)',
+              ascii: `Telnet-Rechner A                                         Telnet-Rechner B
+┌──────────────────┐  ┌───────┐  ┌────────────┐          ┌────────────┐  ┌───────┐  ┌──────────────────┐
+│ Terminal / Anw.  │  │  VT-  │  │   Telnet   │          │   Telnet   │  │  VT-  │  │ Terminal / Anw.  │
+│  [Ein-/Ausgabe]  │<>│ Umsetz│<>│    TCP     │          │    TCP     │<>│ Umsetz│<>│  [Ein-/Ausgabe]  │
+│                  │  │ (NVT) │  │    IP      │          │    IP      │  │ (NVT) │  │                  │
+└──────────────────┘  └───────┘  │ Netzzugang │<========>│ Netzzugang │  └───────┘  └──────────────────┘
+                                 └────────────┘          └────────────┘`,
+              caption: 'Beide Endsysteme übersetzen lokale Eingaben/Ausgaben über das NVT in ein gemeinsames Netzwerkformat.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-11-benutzung-sicherheit',
+          heading: '2. Benutzung, Befehlsmodus, netcat & Sicherheitsprobleme',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Der Aufruf unter Linux und Windows lautet `telnet [IP-Addr|DNS-Name] [Port-Nr]`. Startet man `telnet` ohne Ziel, landet man im interaktiven **Befehlsmodus**.',
+            },
+            {
+              type: 'table',
+              title: 'Wichtige Befehle im Telnet-Befehlsmodus',
+              headers: ['Befehl', 'Bedeutung'],
+              rows: [
+                ['`Open`', 'Baut die Verbindung zu einem Telnet-Server-Prozess auf.'],
+                ['`Close`', 'Schließt die aktuelle Telnet-Session.'],
+                ['`Quit`', 'Baut die aktuelle Verbindung ab und beendet den lokalen Telnet-Prozess.'],
+                ['`Display`', 'Zeigt die aktuellen Telnet-Parameter-Einstellungen an.'],
+                ['`Set`', 'Setzt Telnet-Parameter (z. B. `echo`, `CRLF`, `Escape`).'],
+                ['`Unset`', 'Hebt gesetzte Parameter-Festlegungen wieder auf.'],
+                ['`Status`', 'Zeigt Status und gesetzte Parameter der aktuellen Session an.'],
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'warning',
+              title: 'Warum Telnet NICHT mehr für Administration eingesetzt wird!',
+              body: '1. **Unverschlüsselte Übertragung (Klartext):** Ein Angreifer im Netz kann beim Login **Benutzerkennungen (User ID)** und **Passwörter** sowie danach sämtliche Kommandos und Ausgaben direkt mitlesen.\n2. **Keine Authentisierung der Kommunikationsparteien:** Der Benutzer weiß nicht, ob er wirklich mit dem richtigen Server verbunden ist, und der Server weiß nicht verlässlich, welcher Benutzer sich von welchem Rechner anmeldet.\n→ **Ablösung** erfolgt durch **SSH** (z. B. `openssh`, `PuTTY`).',
+            },
+            {
+              type: 'bullets',
+              title: 'Heutige Einsatzgebiete, netcat (nc) & Aufbau textbasierter Protokolle',
+              items: [
+                '**Protokollanalyse & Testen:** Telnet wird nur noch genutzt, um sich direkt mit einem bestimmten Port zu verbinden und **textbasierte Internet-Protokolle** (z. B. HTTP, SMTP, IMAP4) manuell zu testen.',
+                '**Alternative `netcat` (`nc`):** In vielen Systemen (z. B. Windows) ist Telnet aus Sicherheitsgründen gar nicht mehr installiert. Unter Linux/macOS nutzt man stattdessen einfach **`nc`** — es funktioniert wie Telnet, jedoch **ohne** Zeichensatzanpassungen (NVT) und Parameter für serielle Leitungen.',
+                '**Aufbau textbasierter Anwendungsprotokolle:** Viele Protokolle (SMTP, HTTP, MIME, IMAP4) tauschen Textnachrichten aus, die aus **Kopf (Header)** und **Rumpf (Body)** bestehen — getrennt durch genau eine **Leerzeile**.',
+              ],
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'Telnet baut Remote-Login-Terminalverbindungen über TCP Port 23 auf.',
+        'Das Network Virtual Terminal (NVT) abstrahiert Zeichensätze (ASCII vs. EBCDIC) und Kommunikationsdetails (Half- vs. Full-Duplex).',
+        'Alle Daten (User ID, Passwort, Kommandos, Ausgaben) laufen im Klartext, und es gibt keine Authentisierung der Parteien.',
+        'Für Fernadministration wurde Telnet vollständig durch SSH (OpenSSH, PuTTY) abgelöst.',
+        'Heutiger Nutzen: Testen textbasierter Protokolle (Kopf + Leerzeile + Rumpf) auf beliebigen Ports — oder direkt per netcat (nc) ohne NVT-Anpassungen.',
+      ],
+      relatedLessonIds: ['ch5-layer4-tcp-udp', 'ch5-firewalls'],
+      quiz: [
+        {
+          id: 'q-ch5-11-nvt',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-telnet',
+          type: 'single-choice',
+          question:
+            'Welche Aufgaben übernimmt das **Network Virtual Terminal (NVT)** bei Telnet?',
+          options: [
+            'Es verschlüsselt Passwörter per AES-256 und prüft Server-Zertifikate.',
+            'Es abstrahiert unterschiedliche Zeichensatzkodierungen (ASCII vs. EBCDIC) sowie Kommunikationsdetails (Half- vs. Full-Duplex).',
+            'Es weist dem Client dynamisch eine IP-Adresse zu.',
+            'Es filtert schädliche E-Mail-Anhänge auf Layer 7.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'NVT stellt eine einheitliche virtuelle Terminal-Schnittstelle zwischen heterogenen Systemen bereit, bietet aber keinerlei Verschlüsselung.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-11-sicherheit',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-telnet',
+          type: 'single-choice',
+          question:
+            'Warum darf Telnet in produktiven Netzen **nicht** mehr zur Fernadministration verwendet werden?',
+          options: [
+            'Weil Telnet nur UDP unterstützt und Pakete verliert.',
+            'Weil alle Daten (inkl. Benutzername, Passwort und Kommandos) unverschlüsselt übertragen werden und keine Authentisierung der Kommunikationsparteien stattfindet.',
+            'Weil Telnet ausschließlich auf IPv6 läuft.',
+            'Weil Telnet keine Befehle länger als 8 Zeichen übertragen kann.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Klartext-Übertragung und fehlende Authentisierung machen Telnet extrem anfällig für Mitlesen und Man-in-the-Middle-Angriffe; SSH ersetzt es.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-11-nc-protokolle',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-telnet',
+          type: 'single-choice',
+          question:
+            'Wodurch unterscheidet sich **`nc` (netcat)** von `telnet` und wie sind viele textbasierte Anwendungsprotokolle (z. B. SMTP, HTTP) strukturiert?',
+          options: [
+            'nc erzwingt immer Port 23; Textprotokolle trennen Kopf und Rumpf durch ein Semikolon.',
+            'nc arbeitet wie Telnet, jedoch ohne Zeichensatzanpassungen (NVT) und serielle Parameter; Textprotokolle trennen Kopf und Rumpf durch eine Leerzeile.',
+            'nc verschlüsselt automatisch mit SSH; Textprotokolle bestehen nur aus Binärdaten.',
+            'nc ist ein reines Windows-Programm ohne Linux-Unterstützung.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'netcat (nc) ist die schlanke Roh-Verbindungsalternative ohne NVT-Steuersequenzen. Textbasierte Protokolle nutzen eine Leerzeile als Trenner zwischen Header und Body.',
+          difficulty: 'klausur',
+        },
+      ],
+    },
+    {
+      id: 'ch5-firewalls',
+      chapterId: 'ch5-netze',
+      number: '5.12',
+      title: 'Sicherheit durch Firewalls',
+      subtitle: 'Filterregeln & Strategien, Stateless vs. Stateful Paketfilter, iptables & IP-Spoofing, Proxy/ALG & DMZ-Architekturen',
+      readingTimeMin: 15,
+      tags: ['Firewall', 'Paketfilter', 'Stateful', 'iptables', 'IP Spoofing', 'Proxy', 'ALG', 'DMZ'],
+      summary:
+        'Firewalls steuern den Datenverkehr zwischen Netzen auf Basis einer Security Policy. Vom schnellen stateless Paketfilter über zustandsbasierte Filter (iptables) bis hin zu Layer-7-Proxies (ALG) und DMZ-Architekturen lassen sich Sicherheitszonen gezielt absichern.',
+      sections: [
+        {
+          id: 'ch5-12-grundlagen-strategien',
+          heading: '1. Zweck, Realisierung, Filterregeln & Strategien',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Eine **Firewall** steuert (*to control*) den Datenverkehr zwischen zwei oder mehr Netzen (im einfachsten Fall **innen** z. B. Firmen-/Heimnetz vs. **außen** z. B. Internet). **Wichtige Grundannahme:** Die Firewall muss die **einzige Verbindung** zwischen innen und außen sein — parallele WLAN-Zugänge oder private DSL-Anschlüsse umgehen jeden Schutz! Sie ist der ideale Ort, um eine **Security Policy** durchzusetzen, den Netzverkehr zu **protokollieren** und **NAT** zu realisieren.',
+            },
+            {
+              type: 'callout',
+              variant: 'comparison',
+              title: 'Router vs. Firewall — die Kernfrage',
+              body: 'Ein **Router** beantwortet die Frage: *„**Wohin** soll weitergeleitet werden?“*\nEine **Firewall** beantwortet die Frage: *„**Soll überhaupt** weitergeleitet werden?“*\nOft ist eine Firewall eher ein **Konzept** aus mehreren Geräten: als dedizierte Hardware (**Appliance**), Software auf einem normalen Rechner (**Personal Firewall**), im Router integriert oder in mehrstufigen Sicherheitsringen bzw. getrennten Abteilungsnetzen.',
+            },
+            {
+              type: 'table',
+              title: 'Aufbau von Firewall-Regeln: (1) Auswahlkriterien & (2) Aktionen',
+              headers: ['Bestandteil', 'Möglichkeiten & Beispiele'],
+              rows: [
+                ['**(1) Paket-Auswahl**', '• **Interface** (Layer 2), an dem das Paket ankommt\n• **Absender (Source) & Empfänger (Destination)** auf L2 (MAC), L3 (IP) oder L4 (Port)\n• **Verbindungszustand** (z. B. keine eingehenden Verbindungen)\n• **Paketinhalt** (Layer 7 / ALG, z. B. keine `.exe`-Anhänge an E-Mails)'],
+                ['**(2) Aktion**', '• **`allow` / `pass`:** Paket weiterleiten (durchlassen)\n• **`reject`:** mit Fehlermeldung ablehnen (TCP: `RST`-Paket; IP: `ICMP destination unreachable`)\n• **`drop`:** Paket stillschweigend wegwerfen\n• **Modifizieren:** Paketinhalt verändern und weiterleiten'],
+              ],
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'Optimistische Strategie (Blacklist)',
+              leftPoints: [
+                'Verbiete bekanntes „Gefährliches“ (`reject`/`drop`); **alles andere ist erlaubt**.',
+                '**Vorteil:** Wenig Benutzerbeschwerden.',
+                '**Nachteil:** **Unsicher**, da neue/unbekannte Angriffe durchgelassen werden und Regeln ständig nachgepflegt werden müssen.',
+              ],
+              rightTitle: 'Pessimistische Strategie (Whitelist — Praxisstandard!)',
+              rightPoints: [
+                'Erlaube nur explizit gewünschte Nutzung (`allow`); **alles andere wird verboten**.',
+                '**Vorteil:** **Deutlich sicherer**, da unbekannte Pakete automatisch abgewiesen werden.',
+                '**Nachteil:** Für jeden neuen Netzdienst müssen Regeln ergänzt werden.',
+              ],
+            },
+            {
+              type: 'callout',
+              variant: 'tip',
+              title: 'Regel-Design auf Protokollebenen (Layer 2, 3, 4, 7)',
+              body: 'Filterregeln sollten immer auf der **niedrigstmöglichen Ebene** formuliert werden: Sie beschränken implizit alle höheren Ebenen (wird ein Ethernet-Frame verworfen, ist das IP-Paket darin ebenfalls weg), arbeiten **effizienter** („früher“ erkannt) und sind meist einfacher. Manche Regeln kombinieren mehrere Ebenen (z. B. IP-Adresse auf Layer 3 + Port auf Layer 4).',
+            },
+          ],
+        },
+        {
+          id: 'ch5-12-paketfilter-stateful',
+          heading: '2. Stateless Paketfilter vs. Stateful Packet Filter',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Ein **einfacher (stateless) Paketfilter** bewertet **jedes Paket isoliert für sich** anhand der **Paketköpfe (Header)** auf Layer 2 (Interface), Layer 3 (IP, IP-Options, ICMP-Typ) und Layer 4 (TCP/UDP-Ports, **TCP-Flags** `SYN`, `ACK`, `FIN`, `RST`). Verbindungsstatus und Paketinhalt (Body / Layer 7) werden ignoriert. Da Router IP-Header ohnehin lesen, ist das sehr effizient — aber Regellisten werden schnell lang, weil für jeden Dienst **zwei Regeln** (Hinweg + Rückweg) nötig sind.',
+            },
+            {
+              type: 'table',
+              title: 'First-Match-Regelliste (Reihenfolge ist entscheidend!)',
+              headers: ['Schnittstelle', 'Richtung', 'Absender', 'Empfänger', 'Protokoll', 'Aktion'],
+              rows: [
+                ['außen', 'eingehend', 'internes Netz', '`*`', '`*`', '**ablehnen** (Anti-Spoofing)'],
+                ['innen', 'eingehend', '`! internes Netz`', '`*`', '`*`', '**ablehnen** (Anti-Spoofing)'],
+                ['innen', 'ausgehend', '`*`', '`*`', '`*`', 'erlauben'],
+                ['außen', 'eingehend', '`*`', '`*`', 'ICMP redirect', 'ablehnen'],
+                ['`*`', '`*`', '`*`', '`*`', '`*`', '**ablehnen** (pessimistischer Abschluss)'],
+              ],
+              caption: 'Die Regelliste wird von oben nach unten durchlaufen; die erste zutreffende Regel wird ausgeführt.',
+            },
+            {
+              type: 'paragraph',
+              text: 'Ein **zustandsbasierter Paketfilter (Stateful Packet Filter)** löst die Schwächen stateless Filter: Er pflegt eine **Verbindungstabelle** (`inner address | outer address | protocol | state`). Gehört ein Paket zu einer bestehenden Verbindung, wird es durchgelassen; sonst wird geprüft, ob ein erlaubter Verbindungsaufbau vorliegt — andernfalls wird es verworfen. Bei **TCP** erfolgt die Aufnahme bei `SYN` und das Löschen bei `FIN` oder Timeout. Da **UDP** und **ICMP** verbindungslos sind, trägt der Filter bei ausgehenden Paketen (z. B. DNS-Request, ICMP Echo Request) eine temporäre „Pseudo-Verbindung“ ein, die nach einem **Timeout** wieder verschwindet.',
+            },
+            {
+              type: 'table',
+              title: 'Klausur-Beispiel (Folie 12-17): Verbindungstabelle 1.2.3.4:4711 <-> 9.8.7.6:22 (TCP, established)',
+              headers: ['Eingehendes Paket (Source)', 'Destination', 'Protokoll', 'Entscheidung & Begründung'],
+              rows: [
+                ['`9.8.7.6:19`', '`1.2.3.4:4711`', 'TCP', '**Ablehnen / Drop** — Quellport `19` ≠ `22` (kein passender Eintrag).'],
+                ['`9.8.7.6:22`', '`1.2.3.4:4711`', 'TCP', '**Erlauben / Pass** — Exakter Treffer zur bestehenden SSH-Verbindung!'],
+                ['`9.8.7.6:22`', '`1.2.8.8:4711`', 'TCP', '**Ablehnen / Drop** — Ziel-IP `1.2.8.8` ≠ `1.2.3.4`.'],
+                ['`6.5.4.3:22`', '`1.2.3.4:4711`', 'TCP', '**Ablehnen / Drop** — Quell-IP `6.5.4.3` ≠ `9.8.7.6`.'],
+              ],
+            },
+          ],
+        },
+        {
+          id: 'ch5-12-iptables-spoofing',
+          heading: '3. Paketfilterung & IP-Spoofing-Schutz mit iptables',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: '**`iptables`** ist das klassische Linux-Kommandozeilenwerkzeug für die **Netfilter**-Architektur im Linux-Kernel. Es unterscheidet drei Regelgruppen (Tabellen): **Filter** (Durchlassen/Blockieren), **NAT** (Adressübersetzung) und **Mangle** (Paketmanipulation, z. B. TTL ändern). In der Filter-Tabelle gibt es drei vordefinierte Ketten (*Chains*):',
+            },
+            {
+              type: 'diagram',
+              title: 'Die drei Filter-Ketten in iptables',
+              ascii: `               ┌─────────┐   destination != local   ┌────────────────────┐
+(Netz) ───────>│ Routing │─────────────────────────>│ FORWARD rule chain │──────────┐
+               └────┬────┘                          └────────────────────┘          │
+                    │ destination = local                                           v
+                    v                                                            (Netz)
+           ┌─────────────────┐                      ┌───────────────────┐           ^
+           │ INPUT rule chain│                      │ OUTPUT rule chain │───────────┘
+           └────────┬────────┘                      └─────────▲─────────┘
+                    v                                         │
+              [Anwendung]                                [Anwendung]`,
+              caption: 'INPUT = Pakete an Prozesse auf der Firewall selbst (z. B. Admin-SSH); OUTPUT = von der Firewall selbst gesendet; FORWARD = durchgereichte Pakete.',
+            },
+            {
+              type: 'code',
+              language: 'bash',
+              title: 'Zustandsbasierte Regeln & IP-Spoofing-Schutz mit iptables',
+              code: `# 1) Einzelne statische Regel an FORWARD anhängen (-A):
+iptables -A FORWARD -p tcp -s 10.0.0.1 -d 10.2.0.1 --dport 22 -j ACCEPT
+
+# 2) Zustandsbasierte Filterung (-m state): nur erlaubte Verbindungsaufbauten + bestehende Verbindungen
+iptables -A FORWARD -p tcp -d SSH-Server  --dport 22 -m state --state NEW -j ACCEPT
+iptables -A FORWARD -p tcp -d Mail-Server --dport 25 -m state --state NEW -j ACCEPT
+iptables -A FORWARD -p tcp -d Web-Server  --dport 80 -m state --state NEW -j ACCEPT
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# 3) IP Spoofing verhindern (eth0 = Internet, eth1 = internes Netz 141.71.30.0/23):
+iptables -F FORWARD                                      # Kette leeren (Flush)
+iptables -P FORWARD DROP                                 # Standard-Policy: pessimistisch DROP
+iptables -A FORWARD -i eth0 -s 141.71.30.0/23 -j DROP    # Interne Absender-IP von außen -> Fälschung!
+iptables -A FORWARD -i eth1 -s !141.71.30.0/23 -j DROP   # Externe Absender-IP von innen -> Fälschung!`,
+              caption: 'Beim IP-Spoofing-Schutz wird Layer 2 genutzt — aber über das Interface (-i eth0/eth1), nicht über MAC-Adressen.',
+            },
+          ],
+        },
+        {
+          id: 'ch5-12-proxy-dmz',
+          heading: '4. Application Level Gateways (Proxy) & DMZ-Architekturen',
+          blocks: [
+            {
+              type: 'paragraph',
+              text: 'Ein **Application Level Gateway (ALG)** bzw. **Proxy** (z. B. **`squid`** für HTTP) arbeitet auf **Anwendungsebene (Layer 7)**. Er fungiert als Stellvertreter und **trennt die Verbindung in zwei unabhängige Verbindungen** auf: `Client ↔ Proxy` und `Proxy ↔ Server`. Dadurch sieht der Proxy nicht nur einzelne Pakete, sondern **ganze Nachrichten** und versteht das Anwendungsprotokoll.',
+            },
+            {
+              type: 'bullets',
+              title: 'Stärken und Eigenschaften eines Proxies',
+              items: [
+                '**Benutzer-Authentisierung:** Erlaubt benutzerbezogene Regeln (z. B. „nur bestimmte Gruppen dürfen ins Web“).',
+                '**Caching:** Häufig abgerufene Ressourcen werden zwischengespeichert und ohne erneuten Internetzugriff ausgeliefert (Effizienzgewinn).',
+                '**Inhaltsfilterung:** Kann gezielt aktive Inhalte wie gefährliches JavaScript aus HTML-Seiten oder Tracking-Cookies aus HTTP-Responses entfernen.',
+                '**Protokollspezifisch:** Für unterschiedliche Anwendungsprotokolle werden eigene Proxy-Programme benötigt.',
+              ],
+            },
+            {
+              type: 'diagram',
+              title: 'DMZ (Demilitarisierte Zone / Screened Subnet) vs. 3-Interface-Alternative',
+              ascii: `Klassische DMZ (2 Paketfilter):
+[Internet] ── [Äußerer PF] ───┬─── [DMZ: ALG/Proxy, Web-, Mail-Server] ───┬─── [Innerer PF] ── [Internes Netz]
+                              └── (anderes OS + andere PF-Software innen!)
+
+Alternative DMZ (1 Paketfilter mit 3 Interfaces):
+                             [DMZ: ALG, Web, Mail]
+                                      │ (2)
+               [Internet] ───(1)─── [ PF ] ───(3)─── [Internes Netz]`,
+              caption: 'Die klassische DMZ schützt das interne Netz auch dann, wenn ein Server in der DMZ kompromittiert wird.',
+            },
+            {
+              type: 'comparison',
+              leftTitle: 'Klassische DMZ (2 Paketfilter)',
+              leftPoints: [
+                '**Äußerer Paketfilter:** Blockiert Internet → innen; lässt Internet → DMZ (SMTP, SSH, HTTP) und DMZ → Internet (Mail, ALG) selektiv zu.',
+                '**Innerer Paketfilter:** Blockiert Internet → innen; lässt DMZ → innen selektiv zu (z. B. geprüfte Mails); blockiert direkten HTTP/SMTP-Traffic innen → Internet (Zwang über ALG in der DMZ).',
+                '**Härtung:** Innerer PF sollte ein **anderes Betriebssystem** und eine **andere Paketfilter-Software** nutzen als der äußere (Schutz gegen denselben Bug).',
+              ],
+              rightTitle: 'Alternative DMZ (1 Paketfilter, 3 Interfaces)',
+              rightPoints: [
+                'Ein einzelner Paketfilter verbindet (1) Internet, (2) DMZ und (3) internes Netz.',
+                '**Vorteil:** Nur noch **eine zentrale Konfigurationsstelle** (geringerer Aufwand/Kosten).',
+                '**Nachteil:** **Single Point of Failure** — wird dieser eine Paketfilter gehackt, ist das gesamte interne Netz offen!',
+              ],
+            },
+          ],
+        },
+      ],
+      keyTakeaways: [
+        'Firewalls steuern den Verkehr zwischen Netzen gemäß Security Policy (Router = „Wohin?“, Firewall = „Überhaupt?“); Annahme: einzige Verbindung.',
+        'Pessimistische Strategie (nur Erlaubtes definieren, Rest verbieten) ist Praxisstandard; Regeln stets auf der niedrigstmöglichen Schicht ansetzen.',
+        'Stateless Paketfilter prüfen Header (L2–L4) isoliert per First-Match-Liste (Hin- und Rückweg nötig); Stateful Filter führen eine Verbindungstabelle.',
+        'iptables (Netfilter): Gruppen Filter/NAT/Mangle; Ketten INPUT, OUTPUT, FORWARD; State-Modul (-m state --state NEW / ESTABLISHED,RELATED); IP-Spoofing-Schutz via -i Interface.',
+        'Application Level Gateways (Proxy, z. B. squid) arbeiten auf Layer 7, trennen Client↔Proxy und Proxy↔Server und erlauben Authentisierung, Caching und Inhaltsfilterung.',
+        'DMZ (Screened Subnet) trennt öffentlich erreichbare Dienste vom internen Netz: 2 unterschiedliche Paketfilter bieten maximale Sicherheit, 1 Filter mit 3 Interfaces spart Konfiguration, ist aber Single Point of Failure.',
+      ],
+      relatedLessonIds: ['ch5-layer4-tcp-udp', 'ch5-layer3', 'ch5-telnet'],
+      quiz: [
+        {
+          id: 'q-ch5-12-strategie',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-firewalls',
+          type: 'single-choice',
+          question:
+            'Warum wird in der Praxis beim Entwurf einer Firewall-Regelmenge die **pessimistische Strategie** bevorzugt?',
+          options: [
+            'Weil sie überhaupt keine Aktualisierungen benötigt, wenn neue Dienste hinzukommen.',
+            'Weil nur explizit erlaubte Dienste (`allow`) durchgelassen und alle unbekannten, potenziell gefährlichen Pakete automatisch abgewiesen werden.',
+            'Weil sie nur auf Layer 7 funktioniert und keine IP-Adressen prüfen muss.',
+            'Weil sie alle Pakete per `reject` mit einem TCP-SYN beantwortet.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Bei der pessimistischen Strategie (Whitelist + abschließende Deny-All-Regel) bleiben unbekannte Angriffsvektoren standardmäßig blockiert.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-12-stateful-table',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-firewalls',
+          type: 'single-choice',
+          question:
+            'In der Verbindungstabelle eines Stateful Packet Filters steht `1.2.3.4:4711 <-> 9.8.7.6:22 | TCP | established`. Welches von außen eintreffende Paket wird **durchgelassen**?',
+          options: [
+            'Source `9.8.7.6:19` → Destination `1.2.3.4:4711` (TCP)',
+            'Source `9.8.7.6:22` → Destination `1.2.3.4:4711` (TCP)',
+            'Source `9.8.7.6:22` → Destination `1.2.8.8:4711` (TCP)',
+            'Source `6.5.4.3:22` → Destination `1.2.3.4:4711` (TCP)',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Nur `9.8.7.6:22 -> 1.2.3.4:4711` stimmt in beiden IP-Adressen, beiden Ports und dem Protokoll exakt mit dem Eintrag in der Verbindungstabelle überein.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-12-iptables-chains',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-firewalls',
+          type: 'single-choice',
+          question:
+            'In welcher `iptables`-Filterkette stehen die eigentlichen Regeln für Pakete, die die Firewall **zwischen zwei Netzen durchreicht** (weder Absender noch Empfänger ist die Firewall selbst)?',
+          options: [
+            '`INPUT`',
+            '`OUTPUT`',
+            '`FORWARD`',
+            '`MANGLE`',
+          ],
+          correctIndex: 2,
+          explanation:
+            'INPUT gilt für Pakete an lokale Prozesse auf der Firewall, OUTPUT für lokal erzeugte Pakete und FORWARD für alle gerouteten/durchgereichten Pakete.',
+          difficulty: 'basis',
+        },
+        {
+          id: 'q-ch5-12-ip-spoofing',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-firewalls',
+          type: 'code-output',
+          question:
+            'Das interne Netz `141.71.30.0/23` hängt an `eth1`, das Internet an `eth0`. Was bewirkt die folgende `iptables`-Regel?',
+          code: `iptables -A FORWARD -i eth0 -s 141.71.30.0/23 -j DROP`,
+          language: 'bash',
+          options: [
+            'Sie erlaubt dem internen Netz den Zugriff auf das Internet.',
+            'Sie verwirft Pakete aus dem Internet (`eth0`), die eine gefälschte interne Absender-IP tragen (Schutz vor IP Spoofing).',
+            'Sie leitet alle Pakete aus dem internen Netz an einen HTTP-Proxy weiter.',
+            'Sie setzt die Standard-Policy der INPUT-Kette auf ACCEPT.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Pakete mit einer internen Absender-IP dürfen niemals von außen über `eth0` eintreffen — es handelt sich um IP Spoofing, das sofort verworfen (`DROP`) wird.',
+          difficulty: 'klausur',
+        },
+        {
+          id: 'q-ch5-12-proxy-dmz',
+          chapterId: 'ch5-netze',
+          lessonId: 'ch5-firewalls',
+          type: 'single-choice',
+          question:
+            'Warum empfiehlt man bei einer klassischen **DMZ-Architektur mit zwei Paketfiltern**, auf dem inneren Paketfilter ein **anderes Betriebssystem und eine andere Paketfilter-Software** einzusetzen als auf dem äußeren?',
+          options: [
+            'Weil zwei identische Paketfilter keine IP-Adressen routen können.',
+            'Damit eine einzelne Sicherheitslücke in OS oder Filter-Software nicht gleichzeitig beide Schutzbarrieren überwindbar macht.',
+            'Weil der innere Paketfilter zwingend ein HTTP-Proxy sein muss.',
+            'Um doppeltes NAT im lokalen Netz zu erzwingen.',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Diversität verhindert, dass ein einzelner Exploit gegen das Betriebssystem oder die Firewall-Software sowohl den äußeren als auch den inneren Schutz durchbricht.',
+          difficulty: 'klausur',
         },
       ],
     },
