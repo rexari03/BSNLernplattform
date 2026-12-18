@@ -5,6 +5,7 @@ import { LAB_COMPONENTS, getLabMeta } from '../labs';
 import { RichText } from './RichText';
 import { CodeBlock, CodeLanguage } from './CodeBlock';
 import { Callout } from './Callout';
+import { InteractiveDiagram } from '../diagrams/InteractiveDiagram';
 
 interface LessonRendererProps {
   sections: LessonSection[];
@@ -26,6 +27,7 @@ function inferComparisonLanguage(code: string): CodeLanguage {
 const renderBlock = (
   block: ContentBlock,
   idx: number,
+  sectionId: string,
   onNavigate?: (path: string) => void
 ): React.ReactNode => {
   switch (block.type) {
@@ -125,15 +127,13 @@ const renderBlock = (
 
     case 'diagram':
       return (
-        <div key={idx} className="diagram-card">
-          {block.title && <div className="diagram-header">{block.title}</div>}
-          <pre className="diagram-pre">{block.ascii}</pre>
-          {block.caption && (
-            <div className="code-caption">
-              <RichText text={block.caption} />
-            </div>
-          )}
-        </div>
+        <InteractiveDiagram
+          key={idx}
+          diagramId={block.diagramId || sectionId}
+          title={block.title}
+          ascii={block.ascii}
+          caption={block.caption}
+        />
       );
 
     case 'comparison':
@@ -227,7 +227,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ sections, onNavi
       {sections.map((section) => (
         <section key={section.id} id={section.id} className="lesson-section">
           <h2 className="lesson-section-heading">{section.heading}</h2>
-          {section.blocks.map((block, idx) => renderBlock(block, idx, onNavigate))}
+          {section.blocks.map((block, idx) => renderBlock(block, idx, section.id, onNavigate))}
         </section>
       ))}
     </div>

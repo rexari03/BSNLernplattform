@@ -354,7 +354,8 @@ export const ch5Netze: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Logische Kommunikation (horizontal) vs. Physische Kommunikation (vertikal)',
+                            diagramId: 'ch5-3-prinzip',
+title: 'Logische Kommunikation (horizontal) vs. Physische Kommunikation (vertikal)',
               ascii: `Rechner A                                         Rechner B
 ┌──────────────────┐  ── Protokoll L7 ──▶  ┌──────────────────┐
 │ L7 Application   │                       │ L7 Application   │
@@ -1478,7 +1479,8 @@ Praxisbeispiel Präfixe (64-Bit-Netzanteil = Global Routing Prefix + Subnet ID):
             },
             {
               type: 'diagram',
-              title: 'Der hierarchische, zyklenfreie DNS-Baum',
+                            diagramId: 'ch5-9-motivation-baum',
+title: 'Der hierarchische, zyklenfreie DNS-Baum',
               ascii: `                        (.)  Root-Domain (namenlose Wurzel)
            ┌──────┬──────┼──────┬──────┬──────┐
           fr     edu    gov    com     uk     de        <- Top-Level-Domains (TLD)
@@ -1537,7 +1539,8 @@ Praxisbeispiel Präfixe (64-Bit-Netzanteil = Global Routing Prefix + Subnet ID):
             },
             {
               type: 'diagram',
-              title: 'Zusammenarbeit von Name-Servern: Rekursive vs. Iterative Auflösung',
+                            diagramId: 'ch5-9-zonen-aufloesung',
+title: 'Zusammenarbeit von Name-Servern: Rekursive vs. Iterative Auflösung',
               ascii: `                                    [2] Query: www.uni-kl.de?
                                    ┌──────────────────────────────> [DNS Root-Server]
                                    │<────────────────────────────── [3] IP der ".de." NS
@@ -1758,7 +1761,8 @@ nslookup -query=MX hs-hannover.de
             },
             {
               type: 'diagram',
-              title: 'DHCP-Ablauf (DORA) und Client-Zustände',
+                            diagramId: 'ch5-10-nachrichten-dora',
+title: 'DHCP-Ablauf (DORA) und Client-Zustände',
               ascii: `Server (nicht gewählt)          Client (Status)             Server (ausgewählt)
         │                        [Status: Init]                      │
         │<──── DHCPDISCOVER ───────────┴────────── DHCPDISCOVER ────>│ (MAC: FF:FF:FF:FF:FF:FF)
@@ -1953,7 +1957,8 @@ subnet 192.168.7.0 netmask 255.255.255.0 {
             },
             {
               type: 'diagram',
-              title: 'Telnet-Architektur mit VT-Umsetzung (NVT)',
+                            diagramId: 'ch5-11-terminal-nvt',
+title: 'Telnet-Architektur mit VT-Umsetzung (NVT)',
               ascii: `Telnet-Rechner A                                         Telnet-Rechner B
 ┌──────────────────┐  ┌───────┐  ┌────────────┐          ┌────────────┐  ┌───────┐  ┌──────────────────┐
 │ Terminal / Anw.  │  │  VT-  │  │   Telnet   │          │   Telnet   │  │  VT-  │  │ Terminal / Anw.  │
@@ -2175,7 +2180,8 @@ subnet 192.168.7.0 netmask 255.255.255.0 {
             },
             {
               type: 'diagram',
-              title: 'Die drei Filter-Ketten in iptables',
+                            diagramId: 'ch5-12-iptables-spoofing',
+title: 'Die drei Filter-Ketten in iptables',
               ascii: `               ┌─────────┐   destination != local   ┌────────────────────┐
 (Netz) ───────>│ Routing │─────────────────────────>│ FORWARD rule chain │──────────┐
                └────┬────┘                          └────────────────────┘          │
@@ -2230,7 +2236,8 @@ iptables -A FORWARD -i eth1 -s !141.71.30.0/23 -j DROP   # Externe Absender-IP v
             },
             {
               type: 'diagram',
-              title: 'DMZ (Demilitarisierte Zone / Screened Subnet) vs. 3-Interface-Alternative',
+                            diagramId: 'ch5-12-proxy-dmz',
+title: 'DMZ (Demilitarisierte Zone / Screened Subnet) vs. 3-Interface-Alternative',
               ascii: `Klassische DMZ (2 Paketfilter):
 [Internet] ── [Äußerer PF] ───┬─── [DMZ: ALG/Proxy, Web-, Mail-Server] ───┬─── [Innerer PF] ── [Internes Netz]
                               └── (anderes OS + andere PF-Software innen!)

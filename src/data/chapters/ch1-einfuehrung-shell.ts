@@ -66,7 +66,8 @@ export const ch1EinfuehrungShell: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Schichtenmodell eines UNIX-Systems',
+                            diagramId: 'ch1-1-aufbau-unix',
+title: 'Schichtenmodell eines UNIX-Systems',
               ascii: `+-------------------------------------------------------+
 |  Anwendungen & Benutzerschnittstelle (GUIs / Shells)  |  <- User-Mode
 +-------------------------------------------------------+
@@ -261,7 +262,8 @@ export const ch1EinfuehrungShell: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Abbildung vom virtuellen Adressraum in den physischen RAM',
+                            diagramId: 'ch1-2-virtueller-adressraum',
+title: 'Abbildung vom virtuellen Adressraum in den physischen RAM',
               ascii: `Prozess A (virtuell)             MMU (Hardware)             Physischer RAM
 0x0000...0000  [ Code / Daten ]  ----\\                    +--------------------+
 ...            [ Heap / Stack ]  -----+---> [ Übersetzer ] --> | Frames im echten   |
@@ -384,7 +386,8 @@ Prozess B (virtuell)                 |                        | Auslagerung auf 
             },
             {
               type: 'diagram',
-              title: 'Von-Neumann-Architektur & CPU-Befehlszyklus',
+                            diagramId: 'ch1-3-von-neumann',
+title: 'Von-Neumann-Architektur & CPU-Befehlszyklus',
               ascii: `+--------------+      +--------------+      +-------------------+
 |     CPU      |      |     RAM      |      |  Geräte / I/O     |
 |  [Register]  |      |  Befehle &   |      |  Tastatur, Timer, |
@@ -668,7 +671,8 @@ erg=$(ls *.pdf)        # Kommando-Substitution    -> speichert Ausgabe von ls in
             },
             {
               type: 'diagram',
-              title: 'Die drei Standard-Datenströme eines Prozesses',
+                            diagramId: 'ch1-4-datenstroeme-pipes',
+title: 'Die drei Standard-Datenströme eines Prozesses',
               ascii: `Tastatur / Datei --[ stdin (FD 0) ]--> +-------------+
                                        |  Kommando / | --[ stdout (FD 1) ]--> Ziel
                                        |  Prozess    | --[ stderr (FD 2) ]--> Fehler

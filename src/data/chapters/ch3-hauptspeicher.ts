@@ -90,7 +90,8 @@ export const ch3Hauptspeicher: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Von Quellcode-Namen zu RAM-Adressen',
+                            diagramId: 'ch3-1-kette',
+title: 'Von Quellcode-Namen zu RAM-Adressen',
               ascii: `[Quellcode] --(1. Compiler)--> [Objektdateien x.o, y.o]
                                      |
                               (2. Binder / Linker)
@@ -192,7 +193,8 @@ export const ch3Hauptspeicher: Chapter = {
             },
             {
               type: 'diagram',
-              title: 'Logischer Adressraum eines Prozesses (schematisch)',
+                            diagramId: 'ch3-2-segmente',
+title: 'Logischer Adressraum eines Prozesses (schematisch)',
               ascii: `0xFF..FF  +---------------------------------------+
           |  Kern-Speicher (OS reserviert)        |  <- Zugriff durch App verboten!
           +---------------------------------------+
@@ -350,7 +352,8 @@ int main(int argc, char *argv[]) {   /* argv[] liegt auf dem Stack */
             },
             {
               type: 'diagram',
-              title: 'Interne vs. Externe Fragmentierung',
+                            diagramId: 'ch3-3-stufen',
+title: 'Interne vs. Externe Fragmentierung',
               ascii: `Statische Partitionen (z.B. 10 MB | 20 MB | 40 MB):
 [ P1: 7 MB | 3 MB frei ] [ P2: 12 MB | 8 MB frei ] [ 40 MB frei ]
              ^ interne Fragmentierung (für andere gesperrt!)
@@ -507,7 +510,8 @@ Neuer Prozess benötigt: 14 MB.
             },
             {
               type: 'diagram',
-              title: 'MMU-Übersetzungsweg beim Paging',
+                            diagramId: 'ch3-4-umsetzung-tlb',
+title: 'MMU-Übersetzungsweg beim Paging',
               ascii: `Logische Adresse a
   |-> Seitennummer p = a div G -> [ TLB? ] --Hit--> Frame f
   |                                  |
@@ -564,7 +568,8 @@ Beispiel B (Seitengröße G = 1024 B = 2^10 -> 10 Bit Offset, 13-Bit-Adr.):
             },
             {
               type: 'diagram',
-              title: 'Vierstufige Seitentabelle unter Linux (4-KB-Seiten)',
+                            diagramId: 'ch3-4-mehrstufig',
+title: 'Vierstufige Seitentabelle unter Linux (4-KB-Seiten)',
               ascii: `[ PML4 Table ] ---> [ PDPT (Page-Dir.-Pointer) ]
                           |
                           v
@@ -670,7 +675,8 @@ Beispiel B (Seitengröße G = 1024 B = 2^10 -> 10 Bit Offset, 13-Bit-Adr.):
             },
             {
               type: 'diagram',
-              title: 'Adressumrechnung bei der Segmentierung',
+                            diagramId: 'ch3-5-funktionsweise',
+title: 'Adressumrechnung bei der Segmentierung',
               ascii: `Logische Adresse: [ Segmentnummer (n Bits) | Offset (m Bits) ]
                          |                        |
                          v                        |
@@ -726,7 +732,8 @@ Beispiel B (Seitengröße G = 1024 B = 2^10 -> 10 Bit Offset, 13-Bit-Adr.):
             },
             {
               type: 'diagram',
-              title: 'Zweistufige Übersetzung bei Intel-Prozessoren',
+                            diagramId: 'ch3-5-intel',
+title: 'Zweistufige Übersetzung bei Intel-Prozessoren',
               ascii: `Logische Adresse
    |
    +--(1. Segmentierung)--> Lineare Adresse
@@ -985,7 +992,8 @@ Beispiel B (Seitengröße G = 1024 B = 2^10 -> 10 Bit Offset, 13-Bit-Adr.):
             },
             {
               type: 'diagram',
-              title: '64-Bit-Adressraum eines Linux-Prozesses (16 Exabyte)',
+                            diagramId: 'ch3-7-64bit-layout',
+title: '64-Bit-Adressraum eines Linux-Prozesses (16 Exabyte)',
               ascii: `0xffff ffff ffff ffff  +---------------------------------------------+
                        |  Kernel-Bereich, VDSO & vsyscall            |  ab 16 EB minus 128 TB
 16 EB - 128 TB         +---------------------------------------------+
